@@ -12,6 +12,7 @@ use cosmic_config::CosmicConfigEntry;
 pub mod context_drawer;
 #[allow(deprecated)]
 pub use context_drawer::{ContextDrawer, context_drawer};
+mod scrollable_view;
 use iced::application::BootFn;
 pub mod cosmic;
 pub mod settings;
@@ -579,6 +580,12 @@ pub trait ApplicationExt: Application {
     /// Set the title of a window.
     fn set_window_title(&mut self, title: String, id: window::Id) -> Task<Self::Message>;
 
+    /// Places the provided content in a scrollable with recommended padding.
+    fn scrollable_view<'a>(
+        &self,
+        content: impl Into<Element<'a, Self::Message>>,
+    ) -> scrollable_view::ScrollableView<'a, Self::Message>;
+
     /// View template for the main window.
     fn view_main(&self) -> Element<'_, crate::Action<Self::Message>>;
 
@@ -639,6 +646,13 @@ impl<App: Application> ApplicationExt for App {
         Task::none()
     }
 
+    fn scrollable_view<'a>(
+        &self,
+        content: impl Into<Element<'a, Self::Message>>,
+    ) -> scrollable_view::ScrollableView<'a, Self::Message> {
+        scrollable_view::ScrollableView::new(self.core(), content)
+    }
+
     #[allow(clippy::too_many_lines)]
     /// Creates the view for the main window.
     fn view_main(&self) -> Element<'_, crate::Action<Self::Message>> {
@@ -663,11 +677,6 @@ impl<App: Application> ApplicationExt for App {
             .iter()
             .any(|i| Some(*i) == core.main_window_id());
 
-        let border_padding = core
-            .window
-            .border_padding
-            .unwrap_or(if maximized { 8 } else { 7 }) as f32;
-
         let if_container = |padding: Padding| {
             if content_container {
                 padding
@@ -675,6 +684,7 @@ impl<App: Application> ApplicationExt for App {
                 Padding::ZERO
             }
         };
+        let border_padding = core.border_padding() as f32;
         let main_content_padding = if_container(
             Padding::ZERO
                 .right(if context_is_overlay {

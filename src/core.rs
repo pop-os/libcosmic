@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 
 use crate::widget::nav_bar;
+use crate::{Theme, theme};
 use cosmic_config::CosmicConfigEntry;
 use cosmic_theme::ThemeMode;
 use enumflags2::{self, BitFlags, bitflags};
@@ -14,7 +15,10 @@ use iced_core::window::Id;
 use palette::Srgba;
 use slotmap::Key;
 
-use crate::Theme;
+const BORDER_PADDING: f32 = 8.0;
+const MIN_CONTENT_WIDTH: f32 = 360.0;
+const MIN_CONTEXT_WIDTH: f32 = 344.0;
+const NAV_BAR_WIDTH: f32 = 280.0;
 
 fn panel_animation(show: bool) -> Animation<bool> {
     Animation::new(show).quick().easing(Easing::EaseInOutQuint)
@@ -257,12 +261,10 @@ impl Core {
     #[allow(clippy::cast_precision_loss)]
     /// Call this whenever the scaling factor or window width has changed.
     fn is_condensed_update(&mut self) {
-        // Nav bar (280px) + padding (8px) + content (360px)
-        let mut breakpoint = 280.0 + 8.0 + 360.0;
+        let mut breakpoint = BORDER_PADDING + NAV_BAR_WIDTH + MIN_CONTENT_WIDTH;
         //TODO: the app may return an empty context drawer even if show_context is true
         if self.window.show_context && !self.window.context_is_overlay {
-            // Context drawer min width (344px) + padding (8px)
-            breakpoint += 344.0 + 8.0;
+            breakpoint += MIN_CONTEXT_WIDTH + BORDER_PADDING;
         };
         let was_condensed = self.is_condensed;
         self.is_condensed = (breakpoint * self.scale_factor) > self.window.width;
@@ -277,6 +279,50 @@ impl Core {
             }
         }
         self.nav_bar_update();
+    }
+
+    #[must_use]
+    pub(crate) fn border_padding(&self) -> u16 {
+        self.window
+            .border_padding
+            .unwrap_or(if self.window.is_maximized { 8 } else { 7 })
+    }
+
+    /// Recommended horizontal padding for main window content
+    #[must_use]
+    pub fn horizontal_padding(&self) -> u16 {
+        let cosmic_theme::Spacing {
+            space_xl,
+            space_l,
+            space_s,
+            ..
+        } = theme::spacing();
+        let window_width = self.window.width / self.scale_factor;
+        let padding = if self.is_condensed {
+            if window_width > MIN_CONTENT_WIDTH {
+                space_l
+            } else {
+                space_s
+            }
+        } else {
+            let has_nav = self.nav_bar.active;
+            let (nav_progress, _) = self.panel_progress(Instant::now());
+            let mut content_width = window_width;
+            if has_nav {
+                content_width -= NAV_BAR_WIDTH + BORDER_PADDING;
+            }
+            //TODO: the app may return an empty context drawer even if show_context is true
+            if self.window.show_context && !self.window.context_is_overlay {
+                content_width -= self.context_width(nav_progress) + BORDER_PADDING;
+            }
+            if content_width > 456.0 {
+                space_xl
+            } else {
+                space_s
+            }
+        };
+        // border padding is included in horizontal padding in the designs, so subtract it here
+        padding.saturating_sub(BORDER_PADDING as u16)
     }
 
     #[inline]
@@ -294,13 +340,17 @@ impl Core {
 
         // Content width (360px) + padding (8px), plus the nav bar's width
         // while it is sliding in or out.
-        let reserved_width = 360.0 + 8.0 + (280.0 + 8.0) * nav_progress.clamp(0.0, 1.0);
+        let reserved_width = MIN_CONTENT_WIDTH
+            + BORDER_PADDING
+            + (NAV_BAR_WIDTH + BORDER_PADDING) * nav_progress.clamp(0.0, 1.0);
 
         #[allow(clippy::manual_clamp)]
         // This logic is to ensure the context drawer does not take up too much of the content's space
-        // The minimum width is 344px and the maximum with is 480px
+        // The minimum width is 344px and the maximum width is 480px
         // We want to keep the content at least 360px until going down to the minimum width
-        (window_width - reserved_width).min(480.0).max(344.0)
+        (window_width - reserved_width)
+            .min(480.0)
+            .max(MIN_CONTEXT_WIDTH)
     }
 
     /// Maximum width of the nav bar, with interpolation for condensed transitions
@@ -308,7 +358,7 @@ impl Core {
     pub(crate) fn nav_bar_max_width(&self) -> f32 {
         let window_width = self.window.width / self.scale_factor;
         let expanded = self.nav_bar.expanded.interpolate(0.0, 1.0, Instant::now());
-        280.0 + (window_width - 280.0).max(0.0) * expanded
+        NAV_BAR_WIDTH + (window_width - NAV_BAR_WIDTH).max(0.0) * expanded
     }
 
     /// Samples the nav bar and context drawer progress from the same instant.
