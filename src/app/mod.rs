@@ -714,16 +714,16 @@ impl<App: Application> ApplicationExt for App {
                                 ))
                             })
                             .apply(container)
-                            .padding([
-                                0.0,
-                                if content_container {
-                                    border_padding
-                                } else {
-                                    0.0
-                                },
-                                0.0,
-                                0.0,
-                            ])
+                            .padding(if content_container {
+                                [
+                                    0.0,
+                                    border_padding,
+                                    0.0,
+                                    border_padding * (1.0 - nav_progress),
+                                ]
+                            } else {
+                                [0.0, 0.0, 0.0, 0.0]
+                            })
                             .apply(Element::from)
                             .map(crate::Action::App),
                         );
