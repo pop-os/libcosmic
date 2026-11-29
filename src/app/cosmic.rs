@@ -717,6 +717,9 @@ where
         // Rebuild the view on each frame while a panel is sliding, so all
         // animated layout values are sampled from the same point in time.
         if self.app.core().animations_active() {
+            #[cfg(wayland_platform)]
+            subscriptions.push(window::wayland_frames().map(|_| crate::Action::None));
+            #[cfg(not(wayland_platform))]
             subscriptions.push(window::frames().map(|_| crate::Action::None));
         }
 
