@@ -2786,7 +2786,9 @@ pub fn draw<'a, Message>(
                         vec![(
                             renderer::Quad {
                                 bounds: Rectangle {
-                                    x: (text_bounds.x + text_value_width).floor(),
+                                    x: (text_bounds.x + text_value_width)
+                                        .floor()
+                                        .max(text_bounds.x),
                                     y: text_bounds.y,
                                     width: 1.0,
                                     height: text_bounds.height,
@@ -2895,10 +2897,6 @@ pub fn draw<'a, Message>(
             });
         };
 
-        if !is_selecting {
-            fill_cursors(renderer);
-        }
-
         let bounds = Rectangle {
             x: text_bounds.x + alignment_offset - offset,
             y: text_bounds.center_y(),
@@ -2928,6 +2926,10 @@ pub fn draw<'a, Message>(
             ellipsize: text::Ellipsize::None,
         };
         renderer.fill_text(text.clone(), bounds.position(), color, text_bounds);
+
+        if !is_selecting {
+            renderer.with_layer(text_bounds, |renderer| fill_cursors(renderer));
+        }
 
         // Redraw the same text in the selected color, clipped to the selection quads,
         // so glyph shaping and positioning stay identical to the unselected pass.
