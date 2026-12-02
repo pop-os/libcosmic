@@ -214,7 +214,11 @@ where
     let path: String = format!("/{}", App::APP_ID.replace('.', "/"));
 
     let activated = zbus::block_on(async {
-        let Ok(conn) = zbus::Connection::session().await else {
+        let Ok(conn) = zbus::connection::Builder::session()
+            .method_timeout(std::time::Duration::from_secs(25))
+            .build()
+            .await
+        else {
             tracing::warn!("Failed to connect to dbus");
             return None;
         };
