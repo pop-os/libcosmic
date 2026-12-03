@@ -705,7 +705,7 @@ pub fn update<
             if state.keyboard_modifiers.command() && cursor.is_over(layout.bounds()) && !is_open {
                 let next_index = selected.map(|index| index + 1).unwrap_or_default();
 
-                if selections.len() < next_index {
+                if next_index < selections.len() {
                     shell.publish((on_selected)(next_index));
                 }
 
