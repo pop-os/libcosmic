@@ -20,17 +20,7 @@ pub fn desktop_settings() -> iced_futures::Subscription<Desktop> {
                 loop {
                     let Ok(settings) = ashpd::desktop::settings::Settings::new().await else {
                         error!("Failed to create the settings proxy");
-                        #[cfg(feature = "tokio")]
-                        ::tokio::time::sleep(::tokio::time::Duration::from_secs(
-                            2_u64.pow(attempts),
-                        ))
-                        .await;
-                        #[cfg(not(feature = "tokio"))]
-                        {
-                            futures::future::pending::<()>().await;
-                            unreachable!();
-                        }
-                        attempts += 1;
+                        wait_before_retry(&mut attempts).await;
                         continue;
                     };
 
@@ -96,8 +86,26 @@ pub fn desktop_settings() -> iced_futures::Subscription<Desktop> {
                         // Reset the attempts counter if we successfully received a change
                         attempts = 0;
                     }
+
+                    wait_before_retry(&mut attempts).await;
                 }
             }
         })
     })
+}
+
+async fn wait_before_retry(attempts: &mut u32) {
+    #[cfg(feature = "tokio")]
+    {
+        ::tokio::time::sleep(::tokio::time::Duration::from_secs(
+            2_u64.pow((*attempts).min(5)),
+        ))
+        .await;
+        *attempts += 1;
+    }
+    #[cfg(not(feature = "tokio"))]
+    {
+        let _ = attempts;
+        futures::future::pending::<()>().await;
+    }
 }
