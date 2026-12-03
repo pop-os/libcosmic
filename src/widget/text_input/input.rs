@@ -1924,18 +1924,12 @@ pub fn update<'a, Message: Clone + 'static>(
                     }
 
                     let input_text = state.selected_text(&value.to_string()).unwrap_or_default();
-                    state.dragging_state =
-                        Some(DraggingState::Dnd(DndAction::empty(), input_text.clone()));
-                    let mut editor = Editor::new(unsecured_value, &mut state.cursor);
-                    editor.delete();
-
-                    let contents = editor.contents();
-                    let unsecured_value = Value::new(&contents);
-                    state.tracked_value = unsecured_value.clone();
-                    if let Some(on_input) = on_input {
-                        let message = (on_input)(contents);
-                        shell.publish(message);
-                    }
+                    let selection = state.cursor.selection(value).unwrap_or_default();
+                    state.dragging_state = Some(DraggingState::Dnd(
+                        DndAction::empty(),
+                        input_text.clone(),
+                        selection,
+                    ));
                     if let Some(on_start_dnd) = on_start_dnd_source {
                         shell.publish(on_start_dnd(state.clone()));
                     }
@@ -1956,8 +1950,6 @@ pub fn update<'a, Message: Clone + 'static>(
                         Box::new(TextInputString(input_text)),
                         DndAction::Move,
                     );
-
-                    update_cache(state, &unsecured_value);
                 } else {
                     state.dragging_state = Some(DraggingState::PrepareDnd(start_position));
                 }
@@ -2359,10 +2351,33 @@ pub fn update<'a, Message: Clone + 'static>(
             }
         }
         #[cfg(wayland_platform)]
-        Event::Dnd(DndEvent::Source(SourceEvent::Finished | SourceEvent::Cancelled)) => {
+        Event::Dnd(DndEvent::Source(SourceEvent::Finished)) => {
+            cold();
+            if let Some(DraggingState::Dnd(_, text, (start, end))) = state
+                .dragging_state
+                .take_if(|dragging| matches!(dragging, DraggingState::Dnd(..)))
+            {
+                if unsecured_value.select(start, end).to_string() == text {
+                    state.cursor.select_range(start, end);
+                    let mut editor = Editor::new(unsecured_value, &mut state.cursor);
+                    editor.delete();
+
+                    let contents = editor.contents();
+                    let unsecured_value = Value::new(&contents);
+                    state.tracked_value = unsecured_value.clone();
+                    if let Some(on_input) = on_input {
+                        let message = (on_input)(contents);
+                        shell.publish(message);
+                    }
+                    update_cache(state, &unsecured_value);
+                }
+                shell.capture_event();
+            }
+        }
+        #[cfg(wayland_platform)]
+        Event::Dnd(DndEvent::Source(SourceEvent::Cancelled)) => {
             cold();
             if matches!(state.dragging_state, Some(DraggingState::Dnd(..))) {
-                // TODO: restore value in text input
                 state.dragging_state = None;
                 shell.capture_event();
             }
@@ -2488,6 +2503,23 @@ pub fn update<'a, Message: Clone + 'static>(
                     shell.capture_event();
                     return;
                 };
+
+                if let Some(DraggingState::Dnd(_, _, (start, end))) = state
+                    .dragging_state
+                    .take_if(|dragging| matches!(dragging, DraggingState::Dnd(..)))
+                {
+                    let position = state.cursor.end(unsecured_value);
+                    if (start..=end).contains(&position) {
+                        shell.capture_event();
+                        return;
+                    }
+                    unsecured_value.remove_many(start, end);
+                    state.cursor.move_to(if position > end {
+                        position - (end - start)
+                    } else {
+                        position
+                    });
+                }
 
                 let mut editor = Editor::new(unsecured_value, &mut state.cursor);
 
@@ -3049,7 +3081,7 @@ pub(crate) enum DraggingState {
     #[cfg(wayland_platform)]
     PrepareDnd(Point),
     #[cfg(wayland_platform)]
-    Dnd(DndAction, String),
+    Dnd(DndAction, String, (usize, usize)),
 }
 
 #[cfg(wayland_platform)]
@@ -3156,7 +3188,7 @@ impl State {
     #[must_use]
     pub fn dragged_text(&self) -> Option<String> {
         match self.dragging_state.as_ref() {
-            Some(DraggingState::Dnd(_, text)) => Some(text.clone()),
+            Some(DraggingState::Dnd(_, text, _)) => Some(text.clone()),
             _ => None,
         }
     }
