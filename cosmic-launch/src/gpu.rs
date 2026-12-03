@@ -69,17 +69,11 @@ impl Preference {
     /// Select the GPU override to launch with.
     pub fn select(self, gpus: &[Descriptor]) -> Option<usize> {
         match self {
-            // Do not set env var with a default preference
-            Self::Default => None,
+            // Apply the environment of the default GPU.
+            Self::Default => gpus.iter().position(|gpu| gpu.default),
 
-            // Set env var only if the manual ID override is not the default GPU
-            Self::Id(manual_id) => {
-                if Some(manual_id) == gpus.iter().position(|gpu| gpu.default) {
-                    None
-                } else {
-                    Some(manual_id)
-                }
-            }
+            // Apply the environment of the explicitly selected GPU, even if it is the default.
+            Self::Id(manual_id) => Some(manual_id),
 
             // Set either the first non-default discrete GPU or the first non-default GPU.
             Self::NonDefault => {
