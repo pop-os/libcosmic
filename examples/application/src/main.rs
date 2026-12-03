@@ -7,7 +7,7 @@ use cosmic::app::Settings;
 use cosmic::iced::{Alignment, Length, Size};
 use cosmic::prelude::*;
 use cosmic::widget::menu::{self, KeyBind};
-use cosmic::widget::{nav_bar, RcElementWrapper};
+use cosmic::widget::nav_bar;
 use cosmic::{executor, iced, widget, Core};
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -28,7 +28,7 @@ impl Page {
             Page::Page1 => "Page 1",
             Page::Page2 => "Page 2",
             Page::Page3 => "Page 3",
-            Page::Page4 => "Page 4",
+            Page::Page4 => "Page 4: Lorem ipsum dolor sit amet, consectetur adipiscing elit",
         }
     }
 }
@@ -142,7 +142,7 @@ impl cosmic::Application for App {
 
     /// Creates the application, and optionally emits task on initialize.
     fn init(core: Core, input: Self::Flags) -> (Self, cosmic::app::Task<Self::Message>) {
-        let mut nav_model = nav_bar::Model::default();
+        let mut nav_model = nav_bar::Model::builder().text_ellipsize_middle().build();
 
         for (title, content) in input {
             nav_model.insert().text(title.as_str()).data(content);

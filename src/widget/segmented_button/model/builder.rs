@@ -31,6 +31,30 @@ where
         builder(BuilderEntity { model: self, id }).model
     }
 
+    #[inline]
+    pub fn text_ellipsize_start(mut self) -> Self {
+        self.0.text_ellipsize_start();
+        self
+    }
+
+    #[inline]
+    pub fn text_ellipsize_middle(mut self) -> Self {
+        self.0.text_ellipsize_middle();
+        self
+    }
+
+    #[inline]
+    pub fn text_ellipsize_end(mut self) -> Self {
+        self.0.text_ellipsize_end();
+        self
+    }
+
+    #[inline]
+    pub fn text_ellipsize_none(mut self) -> Self {
+        self.0.text_ellipsize_none();
+        self
+    }
+
     /// Consumes the builder and returns the model.
     #[inline]
     pub fn build(self) -> Model<SelectionMode> {

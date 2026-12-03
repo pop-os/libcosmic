@@ -12,6 +12,7 @@ pub use self::selection::{MultiSelect, Selectable, SingleSelect};
 
 use crate::widget::Icon;
 use crate::widget::segmented_button::InsertPosition;
+use iced_core::text::{Ellipsize, EllipsizeHeightLimit};
 use slotmap::{SecondaryMap, SlotMap};
 use std::any::{Any, TypeId};
 use std::borrow::Cow;
@@ -54,7 +55,6 @@ pub type MultiSelectEntityMut<'a> = EntityMut<'a, MultiSelect>;
 pub(super) struct Storage(HashMap<TypeId, SecondaryMap<Entity, Box<dyn Any>>>);
 
 /// The model held by the application, containing the unique IDs and data of each inserted item.
-#[derive(Default)]
 pub struct Model<SelectionMode: Default> {
     /// The content used for drawing segmented items.
     pub(super) items: SlotMap<Entity, Settings>,
@@ -71,6 +71,9 @@ pub struct Model<SelectionMode: Default> {
     /// Text optionally-defined for each item.
     pub(super) text: SecondaryMap<Entity, Cow<'static, str>>,
 
+    /// Ellipsize option for text.
+    pub(super) text_ellipsize: iced_core::text::Ellipsize,
+
     /// Order which the items will be displayed.
     pub(super) order: VecDeque<Entity>,
 
@@ -79,6 +82,22 @@ pub struct Model<SelectionMode: Default> {
 
     /// Data managed by the application.
     pub(super) storage: Storage,
+}
+
+impl<SelectionMode: Default> Default for Model<SelectionMode> {
+    fn default() -> Self {
+        Self {
+            items: SlotMap::default(),
+            divider_aboves: SecondaryMap::new(),
+            icons: SecondaryMap::new(),
+            indents: SecondaryMap::new(),
+            text: SecondaryMap::new(),
+            text_ellipsize: Ellipsize::None,
+            order: VecDeque::new(),
+            selection: SelectionMode::default(),
+            storage: Storage::default(),
+        }
+    }
 }
 
 impl<SelectionMode: Default> Model<SelectionMode>
@@ -498,6 +517,30 @@ where
     #[inline]
     pub fn text_remove(&mut self, id: Entity) -> Option<Cow<'static, str>> {
         self.text.remove(id)
+    }
+
+    /// Ellipsize text from the start.
+    #[inline]
+    pub fn text_ellipsize_start(&mut self) {
+        self.text_ellipsize = Ellipsize::Start(EllipsizeHeightLimit::Lines(1));
+    }
+
+    /// Ellipsize text from the middle.
+    #[inline]
+    pub fn text_ellipsize_middle(&mut self) {
+        self.text_ellipsize = Ellipsize::Middle(EllipsizeHeightLimit::Lines(1));
+    }
+
+    /// Ellipsize text from the end.
+    #[inline]
+    pub fn text_ellipsize_end(&mut self) {
+        self.text_ellipsize = Ellipsize::End(EllipsizeHeightLimit::Lines(1));
+    }
+
+    /// Disable ellipsizing text.
+    #[inline]
+    pub fn text_ellipsize_none(&mut self) {
+        self.text_ellipsize = Ellipsize::None;
     }
 }
 

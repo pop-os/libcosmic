@@ -23,7 +23,9 @@ use iced::{
 };
 use iced_core::id::Internal;
 use iced_core::mouse::ScrollDelta;
-use iced_core::text::{self, Ellipsize, LineHeight, Renderer as TextRenderer, Shaping, Wrapping};
+use iced_core::text::{
+    self, Ellipsize, EllipsizeHeightLimit, LineHeight, Renderer as TextRenderer, Shaping, Wrapping,
+};
 use iced_core::widget::operation::Focusable;
 use iced_core::widget::{self, Tree, operation, tree};
 use iced_core::{
@@ -159,8 +161,6 @@ where
     pub(super) spacing: u16,
     /// LineHeight of the font.
     pub(super) line_height: LineHeight,
-    /// Ellipsize strategy for button text.
-    pub(super) ellipsize: Ellipsize,
     /// Style to draw the widget in.
     #[setters(into)]
     pub(super) style: Style,
@@ -237,7 +237,6 @@ where
             width: Length::Fill,
             spacing: 0,
             line_height: LineHeight::default(),
-            ellipsize: Ellipsize::default(),
             style: Style::default(),
             context_menu: None,
             on_activate: None,
@@ -295,7 +294,7 @@ where
                     shaping: Shaping::Advanced,
                     wrapping: Wrapping::None,
                     line_height: self.line_height,
-                    ellipsize: self.ellipsize,
+                    ellipsize: self.model.text_ellipsize,
                 };
                 paragraph.update(text);
             } else {
@@ -309,7 +308,7 @@ where
                     shaping: Shaping::Advanced,
                     wrapping: Wrapping::None,
                     line_height: self.line_height,
-                    ellipsize: self.ellipsize,
+                    ellipsize: self.model.text_ellipsize,
                 };
                 state.paragraphs.insert(key, crate::Plain::new(text));
             }
@@ -636,7 +635,7 @@ where
                     align_y: alignment::Vertical::Center,
                     shaping: Shaping::Advanced,
                     wrapping: Wrapping::default(),
-                    ellipsize: self.ellipsize,
+                    ellipsize: self.model.text_ellipsize,
                     line_height: self.line_height,
                 })
             });
@@ -676,7 +675,7 @@ where
     /// text ellipsis can take effect. Call this after `variant_layout` has populated
     /// `state.internal_layout` with final button sizes.
     pub(super) fn resize_paragraphs(&self, state: &mut LocalState, available_width: f32) {
-        if matches!(self.ellipsize, Ellipsize::None) {
+        if matches!(self.model.text_ellipsize, Ellipsize::None) {
             return;
         }
 
