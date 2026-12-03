@@ -11,6 +11,7 @@ pub use action::Action;
 use cosmic_config::CosmicConfigEntry;
 pub mod context_drawer;
 pub use context_drawer::{ContextDrawer, context_drawer};
+mod scrollable_view;
 use iced::application::BootFn;
 pub mod cosmic;
 pub mod settings;
@@ -568,6 +569,12 @@ pub trait ApplicationExt: Application {
     /// Set the title of a window.
     fn set_window_title(&mut self, title: String, id: window::Id) -> Task<Self::Message>;
 
+    /// Places the provided content in a scrollable with recommended padding.
+    fn scrollable_view<'a>(
+        &self,
+        content: impl Into<Element<'a, Self::Message>>,
+    ) -> scrollable_view::ScrollableView<'a, Self::Message>;
+
     /// View template for the main window.
     fn view_main(&self) -> Element<'_, crate::Action<Self::Message>>;
 
@@ -628,6 +635,13 @@ impl<App: Application> ApplicationExt for App {
         Task::none()
     }
 
+    fn scrollable_view<'a>(
+        &self,
+        content: impl Into<Element<'a, Self::Message>>,
+    ) -> scrollable_view::ScrollableView<'a, Self::Message> {
+        scrollable_view::ScrollableView::new(self.core(), content)
+    }
+
     #[allow(clippy::too_many_lines)]
     /// Creates the view for the main window.
     fn view_main(&self) -> Element<'_, crate::Action<Self::Message>> {
@@ -635,6 +649,7 @@ impl<App: Application> ApplicationExt for App {
         let is_condensed = core.is_condensed();
         let sharp_corners = core.window.sharp_corners;
         let maximized = core.window.is_maximized;
+        let border_padding = core.border_padding() as f32;
         let content_container = core.window.content_container;
         let (nav_progress, raw_context_progress) = core.panel_progress(Instant::now());
         let context = if raw_context_progress > 0.0 || core.window.show_context {
@@ -651,11 +666,6 @@ impl<App: Application> ApplicationExt for App {
             .focus_chain()
             .iter()
             .any(|i| Some(*i) == core.main_window_id());
-
-        let border_padding = core
-            .window
-            .border_padding
-            .unwrap_or(if maximized { 8 } else { 7 }) as f32;
 
         let main_content_padding = if content_container {
             let right_padding = border_padding * (1.0 - context_progress);
@@ -685,7 +695,7 @@ impl<App: Application> ApplicationExt for App {
                 ]);
                 widgets.push(crate::widget::Slide::new(nav, nav_progress).into());
             } else {
-                widgets.push(space::horizontal().width(Length::Shrink).into());
+                widgets.push(space().into());
             }
 
             if self.nav_model().is_none() || core.show_content() {
@@ -774,7 +784,7 @@ impl<App: Application> ApplicationExt for App {
                         );
                     } else {
                         //TODO: this element is added to workaround state issues
-                        widgets.push(space::horizontal().width(Length::Shrink).into());
+                        widgets.push(space().into());
                     }
                 }
             }
