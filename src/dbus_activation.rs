@@ -19,31 +19,10 @@ pub fn subscription<App: ApplicationExt>() -> Subscription<crate::Action<App::Me
             move |mut output: Sender<crate::Action<App::Message>>| async move {
                 let mut single_instance: DbusActivation = DbusActivation::new();
                 let mut rx = single_instance.rx();
-                let path: String = format!("/{}", App::APP_ID.replace('.', "/"));
-                if let Ok(conn) = zbus::connection::Builder::session().build().await {
-                    // XXX Setup done this way seems to be more reliable.
-                    //
-                    // the docs for serve_at seem to imply it will replace the
-                    // existing interface at the requested path, but it doesn't
-                    // seem to work that way all the time. The docs for
-                    // object_server().at() imply it won't replace the existing
-                    // interface.
-                    //
-                    // request_name is used either way, with the builder or
-                    // with the connection, but it must be done after the
-                    // object server is setup.
-                    if !matches!(
-                        conn.object_server().at(path, single_instance).await,
-                        Ok(None)
-                    ) {
-                        tracing::error!("Failed to serve dbus");
-                        std::process::exit(1);
-                    }
-                    if conn.request_name(App::APP_ID).await.is_err() {
-                        tracing::error!("Failed to serve dbus");
-                        std::process::exit(1);
-                    }
-
+                if let Ok(conn) = serve(App::APP_ID, single_instance)
+                    .await
+                    .inspect_err(|err| tracing::error!(?err, "Failed to serve dbus"))
+                {
                     let _ = output
                         .send(crate::Action::Cosmic(crate::app::Action::DbusConnection(
                             conn.clone(),
@@ -82,6 +61,36 @@ pub fn subscription<App: ApplicationExt>() -> Subscription<crate::Action<App::Me
             },
         )
     })
+}
+
+pub(crate) fn object_path(app_id: &str) -> String {
+    format!("/{}", app_id.replace('.', "/").replace('-', "_"))
+}
+
+async fn serve(app_id: &str, single_instance: DbusActivation) -> zbus::Result<zbus::Connection> {
+    let conn = zbus::connection::Builder::session().build().await?;
+    let path = object_path(app_id);
+    // XXX Setup done this way seems to be more reliable.
+    //
+    // the docs for serve_at seem to imply it will replace the
+    // existing interface at the requested path, but it doesn't
+    // seem to work that way all the time. The docs for
+    // object_server().at() imply it won't replace the existing
+    // interface.
+    //
+    // request_name is used either way, with the builder or
+    // with the connection, but it must be done after the
+    // object server is setup.
+    if conn
+        .object_server()
+        .at(path.as_str(), single_instance)
+        .await?
+        .is_some()
+    {
+        return Err(zbus::fdo::Error::ObjectPathInUse(path).into());
+    }
+    conn.request_name(app_id).await?;
+    Ok(conn)
 }
 
 #[derive(Debug, Clone)]

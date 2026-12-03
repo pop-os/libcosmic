@@ -213,7 +213,7 @@ where
         return run::<App>(settings, flags);
     }
 
-    let path: String = format!("/{}", App::APP_ID.replace('.', "/"));
+    let path = crate::dbus_activation::object_path(App::APP_ID);
 
     let activated = zbus::block_on(async {
         let Ok(conn) = zbus::Connection::session().await else {
