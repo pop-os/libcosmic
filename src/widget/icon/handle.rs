@@ -77,17 +77,17 @@ fn svg_source(path: &Path) -> Option<SvgSource> {
         return Some(SvgSource::Path);
     }
 
-    let Ok(mut file) = File::open(path) else {
-        return None;
-    };
-
-    let Ok(metadata) = file.metadata() else {
+    let Ok(metadata) = std::fs::metadata(path) else {
         return None;
     };
     const MAX_SVG_SIZE: u64 = 16 * 1024 * 1024;
     if !metadata.file_type().is_file() || metadata.len() > MAX_SVG_SIZE {
         return None;
     }
+
+    let Ok(mut file) = File::open(path) else {
+        return None;
+    };
 
     let mut prefix = [0; 32];
     let Ok(length) = file.read(&mut prefix) else {
