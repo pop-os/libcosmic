@@ -11,6 +11,12 @@ use iced_core::{
     Clipboard, Event, Layout, Length, Rectangle, Size, Vector, Widget, layout, mouse, overlay,
 };
 
+/// The side of its slot that a [`Slide`] enters from.
+enum Side {
+    Left,
+    Right,
+}
+
 /// A widget that slides its content in and out of view.
 ///
 /// The `progress` value is provided by the application, so the reserved space
@@ -20,14 +26,25 @@ use iced_core::{
 pub struct Slide<'a, Message> {
     content: Element<'a, Message>,
     progress: f32,
+    side: Side,
 }
 
 impl<'a, Message> Slide<'a, Message> {
-    /// Creates a horizontal [`Slide`] widget.
-    pub(crate) fn new(content: impl Into<Element<'a, Message>>, progress: f32) -> Self {
+    /// Creates a horizontal [`Slide`] whose content enters from the left.
+    pub(crate) fn from_left(content: impl Into<Element<'a, Message>>, progress: f32) -> Self {
+        Self::new(content, progress, Side::Left)
+    }
+
+    /// Creates a horizontal [`Slide`] whose content enters from the right.
+    pub(crate) fn from_right(content: impl Into<Element<'a, Message>>, progress: f32) -> Self {
+        Self::new(content, progress, Side::Right)
+    }
+
+    fn new(content: impl Into<Element<'a, Message>>, progress: f32, side: Side) -> Self {
         Self {
             content: content.into(),
             progress,
+            side,
         }
     }
 
@@ -75,16 +92,17 @@ impl<Message: Clone> Widget<Message, Theme, Renderer> for Slide<'_, Message> {
     ) -> layout::Node {
         let progress = self.progress.clamp(0.0, 1.0);
         let child = self.content.as_widget_mut().layout(tree, renderer, limits);
-        let full_width = child.size().width;
+        let Size { width, height } = child.size();
 
-        // Keep the content's trailing edge in place while the slot grows, so
-        // it slides into view from its own side. The draw layer clips the rest.
-        let child = child.translate(Vector::new(-full_width * (1.0 - progress), 0.0));
+        // Keep the content's leading edge flush with the slot's leading edge as it grows,
+        // so it slides into view from its own side. The draw layer clips the rest.
+        let slot = width * progress;
+        let child = match self.side {
+            Side::Left => child.translate(Vector::new(slot - width, 0.0)),
+            Side::Right => child,
+        };
 
-        layout::Node::with_children(
-            Size::new(full_width * progress, child.size().height),
-            vec![child],
-        )
+        layout::Node::with_children(Size::new(slot, height), vec![child])
     }
 
     fn update(
