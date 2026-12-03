@@ -155,78 +155,72 @@ pub trait DbusActivationInterface {
 #[interface(name = "org.freedesktop.DbusActivation")]
 impl DbusActivation {
     #[cold]
-    async fn activate(&mut self, platform_data: HashMap<&str, Variant<'_>>) {
+    fn activate(&mut self, platform_data: HashMap<&str, Variant<'_>>) {
         if let Some(tx) = &mut self.0 {
-            let _ = tx
-                .send(Message {
-                    activation_token: platform_data.get("activation-token").and_then(|t| match t {
+            let _ = tx.try_send(Message {
+                activation_token: platform_data.get("activation-token").and_then(|t| match t {
+                    Variant::Str(t) => Some(t.to_string()),
+                    _ => None,
+                }),
+                desktop_startup_id: platform_data
+                    .get("desktop-startup-id")
+                    .and_then(|t| match t {
                         Variant::Str(t) => Some(t.to_string()),
                         _ => None,
                     }),
-                    desktop_startup_id: platform_data.get("desktop-startup-id").and_then(
-                        |t| match t {
-                            Variant::Str(t) => Some(t.to_string()),
-                            _ => None,
-                        },
-                    ),
-                    msg: Details::Activate,
-                })
-                .await;
+                msg: Details::Activate,
+            });
         }
     }
 
     #[cold]
-    async fn open(&mut self, uris: Vec<&str>, platform_data: HashMap<&str, Variant<'_>>) {
+    fn open(&mut self, uris: Vec<&str>, platform_data: HashMap<&str, Variant<'_>>) {
         if let Some(tx) = &mut self.0 {
-            let _ = tx
-                .send(Message {
-                    activation_token: platform_data.get("activation-token").and_then(|t| match t {
+            let _ = tx.try_send(Message {
+                activation_token: platform_data.get("activation-token").and_then(|t| match t {
+                    Variant::Str(t) => Some(t.to_string()),
+                    _ => None,
+                }),
+                desktop_startup_id: platform_data
+                    .get("desktop-startup-id")
+                    .and_then(|t| match t {
                         Variant::Str(t) => Some(t.to_string()),
                         _ => None,
                     }),
-                    desktop_startup_id: platform_data.get("desktop-startup-id").and_then(
-                        |t| match t {
-                            Variant::Str(t) => Some(t.to_string()),
-                            _ => None,
-                        },
-                    ),
-                    msg: Details::Open {
-                        url: uris.iter().filter_map(|u| Url::parse(u).ok()).collect(),
-                    },
-                })
-                .await;
+                msg: Details::Open {
+                    url: uris.iter().filter_map(|u| Url::parse(u).ok()).collect(),
+                },
+            });
         }
     }
 
     #[cold]
-    async fn activate_action(
+    fn activate_action(
         &mut self,
         action_name: &str,
         parameter: Vec<&str>,
         platform_data: HashMap<&str, Variant<'_>>,
     ) {
         if let Some(tx) = &mut self.0 {
-            let _ = tx
-                .send(Message {
-                    activation_token: platform_data.get("activation-token").and_then(|t| match t {
+            let _ = tx.try_send(Message {
+                activation_token: platform_data.get("activation-token").and_then(|t| match t {
+                    Variant::Str(t) => Some(t.to_string()),
+                    _ => None,
+                }),
+                desktop_startup_id: platform_data
+                    .get("desktop-startup-id")
+                    .and_then(|t| match t {
                         Variant::Str(t) => Some(t.to_string()),
                         _ => None,
                     }),
-                    desktop_startup_id: platform_data.get("desktop-startup-id").and_then(
-                        |t| match t {
-                            Variant::Str(t) => Some(t.to_string()),
-                            _ => None,
-                        },
-                    ),
-                    msg: Details::ActivateAction {
-                        action: action_name.to_string(),
-                        args: parameter
-                            .iter()
-                            .map(std::string::ToString::to_string)
-                            .collect(),
-                    },
-                })
-                .await;
+                msg: Details::ActivateAction {
+                    action: action_name.to_string(),
+                    args: parameter
+                        .iter()
+                        .map(std::string::ToString::to_string)
+                        .collect(),
+                },
+            });
         }
     }
 }

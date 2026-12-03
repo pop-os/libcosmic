@@ -216,7 +216,11 @@ where
     let path = crate::dbus_activation::object_path(App::APP_ID);
 
     let activated = zbus::block_on(async {
-        let Ok(conn) = zbus::Connection::session().await else {
+        let Ok(conn) = zbus::connection::Builder::session()
+            .method_timeout(std::time::Duration::from_secs(25))
+            .build()
+            .await
+        else {
             tracing::warn!("Failed to connect to dbus");
             return None;
         };
