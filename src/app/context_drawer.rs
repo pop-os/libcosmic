@@ -11,7 +11,7 @@ pub struct ContextDrawer<'a, Message: Clone + 'static> {
     pub header: Option<Element<'a, Message>>,
     pub content: Element<'a, Message>,
     pub footer: Option<Element<'a, Message>>,
-    pub on_close: Message,
+    pub on_close: Option<Message>,
 }
 
 #[cfg(feature = "about")]
@@ -33,11 +33,29 @@ pub fn context_drawer<'a, Message: Clone + 'static>(
         header: None,
         content: content.into(),
         footer: None,
-        on_close,
+        on_close: Some(on_close),
     }
 }
 
 impl<'a, Message: Clone + 'static> ContextDrawer<'a, Message> {
+    /// Creates an empty context drawer.
+    pub fn empty() -> Self {
+        Self {
+            title: None,
+            actions: None,
+            header: None,
+            content: crate::widget::space::horizontal().into(),
+            footer: None,
+            on_close: None,
+        }
+    }
+
+    /// Whether this drawer has no content to display.
+    #[must_use]
+    pub(crate) fn is_empty(&self) -> bool {
+        self.on_close.is_none()
+    }
+
     /// Set a context drawer title
     pub fn title(mut self, title: impl Into<Cow<'a, str>>) -> Self {
         self.title = Some(title.into());
@@ -72,7 +90,7 @@ impl<'a, Message: Clone + 'static> ContextDrawer<'a, Message> {
             header: self.header.map(|el| el.map(on_message)),
             content: self.content.map(on_message),
             footer: self.footer.map(|el| el.map(on_message)),
-            on_close: on_message(self.on_close),
+            on_close: self.on_close.map(on_message),
         }
     }
 }
