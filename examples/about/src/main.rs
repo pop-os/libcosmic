@@ -102,19 +102,19 @@ impl cosmic::Application for App {
         Task::none()
     }
 
-    fn context_drawer(&self) -> Option<ContextDrawer<'_, Self::Message>> {
-        Some(context_drawer::about(
+    fn context_drawer(&self) -> ContextDrawer<'_, Self::Message> {
+        context_drawer::about(
             &self.about,
             |url| Message::Open(url.to_owned()),
             Message::ToggleAbout,
-        ))
+        )
     }
 
     /// Handle application events here.
     fn update(&mut self, message: Self::Message) -> Task<Self::Message> {
         match message {
             Message::ToggleAbout => {
-                self.set_show_context(!self.core.window.show_context);
+                self.toggle_show_context();
             }
             Message::Open(url) => match open::that_detached(url) {
                 Ok(_) => (),

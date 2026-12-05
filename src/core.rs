@@ -39,7 +39,7 @@ pub struct Window {
     pub content_container: bool,
     pub context_is_overlay: bool,
     pub sharp_corners: bool,
-    pub show_context: bool,
+    pub(crate) show_context: bool,
     pub show_headerbar: bool,
     pub show_window_menu: bool,
     pub show_close: bool,
@@ -308,19 +308,11 @@ impl Core {
         self.nav_animation.is_animating(now) || self.context_animation.is_animating(now)
     }
 
-    /// Starts animations for core fields that apps changed directly.
-    ///
-    /// `set_show_context` and the nav-bar setters update the animation targets
-    /// themselves, but `window.show_context` is a public field that apps have
-    /// historically toggled directly. Reconciling here keeps those apps working.
+    /// Whether the context drawer is visible.
+    #[must_use]
     #[inline]
-    pub(crate) fn sync_animations(&mut self, now: Instant) {
-        if self.nav_animation.value() != self.nav_bar.active {
-            self.nav_animation.go_mut(self.nav_bar.active, now);
-        }
-        if self.context_animation.value() != self.window.show_context {
-            self.context_animation.go_mut(self.window.show_context, now);
-        }
+    pub const fn show_context(&self) -> bool {
+        self.window.show_context
     }
 
     /// Discards any animation started while applying initial settings.
@@ -340,6 +332,11 @@ impl Core {
             self.nav_bar.toggled_condensed = false;
             self.is_condensed_update();
         }
+    }
+
+    #[cold]
+    pub fn toggle_show_context(&mut self) {
+        self.set_show_context(!self.show_context());
     }
 
     #[inline]

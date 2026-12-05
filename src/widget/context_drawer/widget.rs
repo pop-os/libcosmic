@@ -29,7 +29,7 @@ impl<'a, Message: Clone + 'static> ContextDrawer<'a, Message> {
         header: Option<Element<'a, Message>>,
         footer: Option<Element<'a, Message>>,
         drawer: Drawer,
-        on_close: Message,
+        on_close: Option<Message>,
         max_width: f32,
     ) -> Element<'a, Message>
     where
@@ -46,7 +46,7 @@ impl<'a, Message: Clone + 'static> ContextDrawer<'a, Message> {
         header: Option<Element<'a, Message>>,
         footer: Option<Element<'a, Message>>,
         drawer: Drawer,
-        on_close: Message,
+        on_close: Option<Message>,
         max_width: f32,
         overlay: bool,
     ) -> Element<'a, Message>
@@ -60,7 +60,7 @@ impl<'a, Message: Clone + 'static> ContextDrawer<'a, Message> {
             header_opt: Option<Element<'a, Message>>,
             footer_opt: Option<Element<'a, Message>>,
             drawer: Element<'a, Message>,
-            on_close: Message,
+            on_close: Option<Message>,
             max_width: f32,
             overlay: bool,
         ) -> Element<'a, Message> {
@@ -88,11 +88,13 @@ impl<'a, Message: Clone + 'static> ContextDrawer<'a, Message> {
                 (title, None)
             };
 
-            let header_row = row::with_capacity(2).push(actions_slot).push(
-                button::text(fl!("close"))
-                    .trailing_icon(icon::from_name("go-next-symbolic"))
-                    .on_press(on_close),
-            );
+            let header_row = row::with_capacity(2)
+                .push(actions_slot)
+                .push_maybe(on_close.map(|on_close| {
+                    button::text(fl!("close"))
+                        .trailing_icon(icon::from_name("go-next-symbolic"))
+                        .on_press(on_close)
+                }));
             let header = column::with_capacity(3)
                 .align_x(Alignment::Center)
                 .padding([space_m, horizontal_padding])
@@ -158,7 +160,7 @@ impl<'a, Message: Clone + 'static> ContextDrawer<'a, Message> {
         footer: Option<Element<'a, Message>>,
         content: Content,
         drawer: Drawer,
-        on_close: Message,
+        on_close: Option<Message>,
         max_width: f32,
     ) -> Self
     where

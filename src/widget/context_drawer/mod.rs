@@ -28,6 +28,13 @@ where
     Drawer: Into<Element<'a, Message>>,
 {
     ContextDrawer::new(
-        title, actions, header, footer, content, drawer, on_close, max_width,
+        title,
+        actions,
+        header,
+        footer,
+        content,
+        drawer,
+        Some(on_close),
+        max_width,
     )
 }
