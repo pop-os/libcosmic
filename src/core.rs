@@ -27,6 +27,7 @@ pub struct NavBar {
     context_id: crate::widget::nav_bar::Id,
     toggled: bool,
     toggled_condensed: bool,
+    expanded: Animation<bool>,
 }
 
 /// COSMIC-specific settings for windows.
@@ -151,6 +152,7 @@ impl Default for Core {
                 context_id: crate::widget::nav_bar::Id::null(),
                 toggled: true,
                 toggled_condensed: false,
+                expanded: panel_animation(false),
             },
             nav_animation: panel_animation(true),
             context_animation: panel_animation(false),
@@ -262,7 +264,18 @@ impl Core {
             // Context drawer min width (344px) + padding (8px)
             breakpoint += 344.0 + 8.0;
         };
+        let was_condensed = self.is_condensed;
         self.is_condensed = (breakpoint * self.scale_factor) > self.window.width;
+        if self.is_condensed && !was_condensed && self.nav_bar.toggled_condensed {
+            self.nav_bar.expanded.go_mut(true, Instant::now());
+        } else if was_condensed && !self.is_condensed {
+            if self.nav_bar.toggled_condensed {
+                self.nav_bar.toggled = true;
+                self.nav_bar.expanded.go_mut(false, Instant::now());
+            } else {
+                self.nav_bar.expanded = panel_animation(false);
+            }
+        }
         self.nav_bar_update();
     }
 
@@ -290,6 +303,14 @@ impl Core {
         (window_width - reserved_width).min(480.0).max(344.0)
     }
 
+    /// Maximum width of the nav bar, with interpolation for condensed transitions
+    #[must_use]
+    pub(crate) fn nav_bar_max_width(&self) -> f32 {
+        let window_width = self.window.width / self.scale_factor;
+        let expanded = self.nav_bar.expanded.interpolate(0.0, 1.0, Instant::now());
+        280.0 + (window_width - 280.0).max(0.0) * expanded
+    }
+
     /// Samples the nav bar and context drawer progress from the same instant.
     #[must_use]
     #[inline]
@@ -305,7 +326,9 @@ impl Core {
     #[inline]
     pub(crate) fn animations_active(&self) -> bool {
         let now = Instant::now();
-        self.nav_animation.is_animating(now) || self.context_animation.is_animating(now)
+        self.nav_animation.is_animating(now)
+            || self.nav_bar.expanded.is_animating(now)
+            || self.context_animation.is_animating(now)
     }
 
     /// Starts animations for core fields that apps changed directly.
@@ -356,13 +379,7 @@ impl Core {
 
     #[inline]
     pub fn nav_bar_toggle(&mut self) {
-        self.nav_bar.toggled = !self.nav_bar.toggled;
-        self.nav_bar_set_toggled_condensed(self.nav_bar.toggled);
-    }
-
-    #[inline]
-    pub fn nav_bar_toggle_condensed(&mut self) {
-        self.nav_bar_set_toggled_condensed(!self.nav_bar.toggled_condensed);
+        self.nav_bar_set_toggled(!self.nav_bar.active);
     }
 
     #[inline]
@@ -377,12 +394,20 @@ impl Core {
 
     #[inline]
     pub fn nav_bar_set_toggled(&mut self, toggled: bool) {
-        self.nav_bar.toggled = toggled;
-        self.nav_bar_set_toggled_condensed(self.nav_bar.toggled);
+        if self.is_condensed {
+            self.nav_bar_set_toggled_condensed(toggled);
+        } else {
+            self.nav_bar.toggled = toggled;
+            self.nav_bar.toggled_condensed = toggled;
+            self.nav_bar_update();
+        }
     }
 
     #[cold]
     pub(crate) fn nav_bar_set_toggled_condensed(&mut self, toggled: bool) {
+        if toggled {
+            self.nav_bar.expanded = panel_animation(true);
+        }
         self.nav_bar.toggled_condensed = toggled;
         self.nav_bar_update();
         // Ensure context drawer is closed if condensed view and nav bar is opened
@@ -390,11 +415,6 @@ impl Core {
             self.window.show_context = false;
             self.context_animation.go_mut(false, Instant::now());
             self.is_condensed_update();
-            // Sync nav bar state if the view is no longer condensed after closing the context drawer
-            if !self.is_condensed {
-                self.nav_bar.toggled = toggled;
-                self.nav_bar_update();
-            }
         }
     }
 
