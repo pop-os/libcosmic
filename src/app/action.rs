@@ -57,8 +57,6 @@ pub enum Action {
     SystemThemeModeChange(Vec<&'static str>, ThemeMode),
     /// Toggles visibility of the nav bar.
     ToggleNavBar,
-    /// Toggles the condensed status of the nav bar.
-    ToggleNavBarCondensed,
     /// Toolkit configuration update
     ToolkitConfig(CosmicTk),
     /// Window focus lost

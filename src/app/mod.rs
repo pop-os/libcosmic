@@ -409,14 +409,6 @@ where
                 .window_id_maybe(self.core().main_window_id())
                 .on_surface_action(|action| crate::Action::Surface(action.flatten()))
         }
-        let mut nav = nav
-            .into_container()
-            .width(Length::Shrink)
-            .height(Length::Fill);
-
-        if !self.core().is_condensed() {
-            nav = nav.max_width(280);
-        }
 
         Some(Element::from(nav))
     }
@@ -680,13 +672,17 @@ impl<App: Application> ApplicationExt for App {
             None
         };
         if let Some(nav) = nav {
-            let nav = id_container(nav, iced_core::id::Id::new("COSMIC_nav_bar"));
-            let nav = container(nav).padding([
-                0,
-                if is_condensed { border_padding } else { 8 },
-                border_padding,
-                border_padding,
-            ]);
+            let nav = id_container(nav, iced_core::id::Id::new("COSMIC_nav_bar"))
+                .apply(container)
+                .width(Length::Shrink)
+                .max_width(core.nav_bar_max_width())
+                .apply(container)
+                .padding([
+                    0,
+                    if is_condensed { border_padding } else { 8 },
+                    border_padding,
+                    border_padding,
+                ]);
             content_row = content_row.push(crate::widget::Slide::from_left(nav, nav_progress));
         } else {
             content_row = content_row.push(space());
@@ -794,11 +790,7 @@ impl<App: Application> ApplicationExt for App {
                 let toggle = crate::widget::nav_bar_toggle()
                     .active(core.nav_bar_active())
                     .selected(focused)
-                    .on_toggle(if is_condensed {
-                        crate::Action::Cosmic(Action::ToggleNavBarCondensed)
-                    } else {
-                        crate::Action::Cosmic(Action::ToggleNavBar)
-                    });
+                    .on_toggle(crate::Action::Cosmic(Action::ToggleNavBar));
 
                 header = header.start(toggle);
             }
