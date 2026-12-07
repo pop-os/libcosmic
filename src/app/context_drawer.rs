@@ -12,7 +12,7 @@ pub fn about<'a, Message: Clone + 'static>(
     on_url_press: impl Fn(&'a str) -> Message + 'a,
     on_close: Message,
 ) -> ContextDrawer<'a, Message> {
-    context_drawer(crate::widget::about(about, on_url_press), on_close)
+    crate::widget::context_drawer(crate::widget::about(about, on_url_press), on_close)
 }
 
 #[inline]

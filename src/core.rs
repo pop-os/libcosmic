@@ -40,7 +40,7 @@ pub struct Window {
     pub content_container: bool,
     pub context_is_overlay: bool,
     pub sharp_corners: bool,
-    pub show_context: bool,
+    pub(self) show_context: bool,
     pub show_headerbar: bool,
     pub show_window_menu: bool,
     pub show_close: bool,
@@ -353,6 +353,11 @@ impl Core {
         self.context_animation = panel_animation(self.window.show_context);
     }
 
+    #[inline]
+    pub(crate) const fn show_context(&self) -> bool {
+        self.window.show_context
+    }
+
     #[cold]
     pub fn set_show_context(&mut self, show: bool) {
         self.window.show_context = show;
@@ -363,6 +368,11 @@ impl Core {
             self.nav_bar.toggled_condensed = false;
             self.is_condensed_update();
         }
+    }
+
+    #[inline]
+    pub fn toggle_show_context(&mut self) {
+        self.set_show_context(!self.show_context());
     }
 
     #[inline]

@@ -10,6 +10,7 @@ mod action;
 pub use action::Action;
 use cosmic_config::CosmicConfigEntry;
 pub mod context_drawer;
+#[allow(deprecated)]
 pub use context_drawer::{ContextDrawer, context_drawer};
 use iced::application::BootFn;
 pub mod cosmic;
@@ -357,13 +358,11 @@ where
     /// Creates the application, and optionally emits task on initialize.
     fn init(core: Core, flags: Self::Flags) -> (Self, Task<Self::Message>);
 
-    /// Displays a context drawer on the side of the application window when `Some`.
-    /// Use the [`ApplicationExt::set_show_context`] function for this to take effect.
+    /// Displays a [`ContextDrawer`] on the side of the application window when defined and active.
     ///
-    /// Keep returning `Some` for the whole close animation. Returning `None` as
-    /// soon as the drawer is hidden skips the slide-out animation.
-    fn context_drawer(&self) -> Option<ContextDrawer<'_, Self::Message>> {
-        None
+    /// Use the [`ApplicationExt::set_show_context`] method to activate the context drawer.
+    fn context_drawer(&self) -> ContextDrawer<'_, Self::Message> {
+        crate::widget::context_drawer_disabled()
     }
 
     /// Displays a dialog in the center of the application window when `Some`.
@@ -396,8 +395,10 @@ where
     /// The default implementation builds the nav bar even while hidden so it can
     /// slide in and out when toggled. Overrides should likewise keep returning
     /// `Some` for the whole close animation.
-    fn nav_bar(&self) -> Option<Element<'_, crate::Action<Self::Message>>> {
-        let nav_model = self.nav_model()?;
+    fn nav_bar(&self) -> Element<'_, crate::Action<Self::Message>> {
+        let Some(nav_model) = self.nav_model() else {
+            return crate::widget::space::horizontal().into();
+        };
 
         let mut nav =
             crate::widget::nav_bar(nav_model, |id| crate::Action::Cosmic(Action::NavBar(id)))
@@ -410,7 +411,17 @@ where
                 .on_surface_action(|action| crate::Action::Surface(action.flatten()))
         }
 
-        Some(Element::from(nav))
+        nav.into()
+    }
+
+    /// Controls the visibility of the nav bar.
+    ///
+    /// By default, this is enabled when [`Application::nav_model`] is defined.
+    ///
+    /// When implementing a custom [`Application::nav_bar`], define this method
+    /// to return `true` to enable the nav bar.
+    fn nav_bar_enabled(&self) -> bool {
+        self.nav_model().is_some()
     }
 
     /// Shows a context menu for the active nav bar item.
@@ -547,6 +558,11 @@ pub trait ApplicationExt: Application {
         self.core_mut().set_show_context(show);
     }
 
+    /// Toggle the visibility of the context drawer
+    fn toggle_show_context(&mut self) {
+        self.core_mut().toggle_show_context();
+    }
+
     /// Set the header bar title.
     fn set_header_title(&mut self, title: String) {
         self.core_mut().set_header_title(title);
@@ -630,8 +646,9 @@ impl<App: Application> ApplicationExt for App {
         let content_container = core.window.content_container;
         let (nav_progress, raw_context_progress) = core.panel_progress(Instant::now());
         let context_is_overlay = core.window.context_is_overlay;
-        let context = if raw_context_progress > 0.0 || core.window.show_context {
-            self.context_drawer()
+        let nav_bar_enabled = self.nav_bar_enabled();
+        let context = if raw_context_progress > 0.0 || core.show_context() {
+            Some(self.context_drawer())
         } else {
             None
         };
@@ -666,12 +683,8 @@ impl<App: Application> ApplicationExt for App {
         let mut content_row = row::with_capacity(3);
 
         // Insert nav bar onto the left side of the window.
-        let nav = if nav_progress > 0.0 {
-            self.nav_bar()
-        } else {
-            None
-        };
-        if let Some(nav) = nav {
+        if nav_progress > 0.0 {
+            let nav = self.nav_bar();
             let nav = id_container(nav, iced_core::id::Id::new("COSMIC_nav_bar"))
                 .apply(container)
                 .width(Length::Shrink)
@@ -688,7 +701,7 @@ impl<App: Application> ApplicationExt for App {
             content_row = content_row.push(space());
         }
 
-        if self.nav_model().is_none() || core.show_content() {
+        if !nav_bar_enabled || core.show_content() {
             let main_content = self.view();
 
             //TODO: reduce duplication
@@ -786,7 +799,7 @@ impl<App: Application> ApplicationExt for App {
                 .on_right_click(crate::Action::Cosmic(Action::ShowWindowMenu))
                 .on_double_click(crate::Action::Cosmic(Action::Maximize));
 
-            if self.nav_model().is_some() {
+            if nav_bar_enabled {
                 let toggle = crate::widget::nav_bar_toggle()
                     .active(core.nav_bar_active())
                     .selected(focused)
