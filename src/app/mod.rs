@@ -211,6 +211,9 @@ where
         .map(|v| &v.to_lowercase() == "false" || &v == "0")
         .unwrap_or_default();
     if override_single {
+        unsafe {
+            std::env::remove_var("COSMIC_SINGLE_INSTANCE");
+        }
         return run::<App>(settings, flags);
     }
 
