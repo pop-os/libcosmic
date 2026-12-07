@@ -101,12 +101,17 @@ impl<'a, Message: Clone + 'static> ContextDrawer<'a, Message> {
 
     /// A context drawer pane placed beside the view
     #[inline]
-    pub fn pane(self, width: f32, border_padding: u16, progress: f32) -> Element<'a, Message> {
+    pub(crate) fn pane(
+        self,
+        width: f32,
+        border_padding: u16,
+        progress: f32,
+    ) -> Element<'a, Message> {
         Slide::from_right(self.build(width, border_padding, false), progress).into()
     }
 
     /// An overlayed widget that attaches a toggleable context drawer to the view.
-    pub fn overlay(
+    pub(crate) fn overlay(
         self,
         main_content: impl Into<Element<'a, Message>>,
         main_content_padding: impl Into<Padding>,
@@ -115,7 +120,7 @@ impl<'a, Message: Clone + 'static> ContextDrawer<'a, Message> {
         progress: f32,
     ) -> Element<'a, Message> {
         let Some(Enabled { on_close, .. }) = self.enabled.as_ref() else {
-            return crate::widget::space::horizontal().into();
+            return space().into();
         };
 
         let content = container(main_content)
@@ -150,7 +155,7 @@ impl<'a, Message: Clone + 'static> ContextDrawer<'a, Message> {
 
     fn build(self, width: f32, border_padding: u16, overlay: bool) -> Element<'a, Message> {
         let Some(Enabled { content, on_close }) = self.enabled else {
-            return crate::widget::space::horizontal().into();
+            return space().into();
         };
 
         let cosmic_theme::Spacing {

@@ -397,7 +397,7 @@ where
     /// `Some` for the whole close animation.
     fn nav_bar(&self) -> Element<'_, crate::Action<Self::Message>> {
         let Some(nav_model) = self.nav_model() else {
-            return crate::widget::space::horizontal().into();
+            return space().into();
         };
 
         let mut nav =
