@@ -101,36 +101,24 @@ impl<'a, Message: Clone + 'static> ContextDrawer<'a, Message> {
 
     /// A context drawer pane placed beside the view
     #[inline]
-    pub(crate) fn pane(
-        self,
-        width: f32,
-        border_padding: u16,
-        progress: f32,
-    ) -> Element<'a, Message> {
-        Slide::from_right(self.build(width, border_padding, false), progress).into()
+    pub(crate) fn pane(self, width: f32, padding: Padding, progress: f32) -> Element<'a, Message> {
+        Slide::from_right(self.build(width, padding, false), progress).into()
     }
 
     /// An overlayed widget that attaches a toggleable context drawer to the view.
     pub(crate) fn overlay(
         self,
         main_content: impl Into<Element<'a, Message>>,
-        main_content_padding: impl Into<Padding>,
         width: f32,
-        border_padding: u16,
+        padding: Padding,
         progress: f32,
     ) -> Element<'a, Message> {
         let Some(Enabled { on_close, .. }) = self.enabled.as_ref() else {
             return space().into();
         };
 
-        let content = container(main_content)
-            .padding(main_content_padding)
-            .width(Length::Fill)
-            .height(Length::Fill);
-
         // prevents input to the content area while the drawer is open
         let scrim = mouse_area(space().width(Length::Fill).height(Length::Fill));
-
         // only close on press if the drawer is fully open, otherwise
         // a press can re-toggle the drawer during the animation
         let scrim = if progress >= 1.0 {
@@ -139,13 +127,13 @@ impl<'a, Message: Clone + 'static> ContextDrawer<'a, Message> {
             scrim
         };
 
-        let pane = Slide::from_right(opaque(self.build(width, border_padding, true)), progress)
+        let pane = Slide::from_right(opaque(self.build(width, padding, true)), progress)
             .apply(container)
             .width(Length::Fill)
             .height(Length::Fill)
             .align_x(Alignment::End);
 
-        stack!(content, opaque(scrim), pane).into()
+        stack!(main_content.into(), opaque(scrim), pane).into()
     }
 
     #[inline]
@@ -153,7 +141,7 @@ impl<'a, Message: Clone + 'static> ContextDrawer<'a, Message> {
         self.enabled.is_some()
     }
 
-    fn build(self, width: f32, border_padding: u16, overlay: bool) -> Element<'a, Message> {
+    fn build(self, width: f32, padding: Padding, overlay: bool) -> Element<'a, Message> {
         let Some(Enabled { content, on_close }) = self.enabled else {
             return space().into();
         };
@@ -224,7 +212,7 @@ impl<'a, Message: Clone + 'static> ContextDrawer<'a, Message> {
                 transparent: !overlay,
             })
             .apply(container)
-            .padding([0, border_padding, border_padding, border_padding])
+            .padding(padding)
             .into()
     }
 }
