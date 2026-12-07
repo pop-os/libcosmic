@@ -113,10 +113,15 @@ impl<'a, E: Executable> Launcher<'a, E> {
         let commands = expand_cmdline_arguments(self.executable, self.action, paths)
             .ok_or(Error::ArgumentExpansion)?;
 
-        let systemd_env_vars: Vec<String> = self
-            .env_vars
-            .iter()
-            .map(|(k, v)| format!("{}={}", k, v))
+        // Include environment variables from the current process
+        let systemd_env_vars: Vec<String> = std::env::vars_os()
+            .flat_map(|(key, value)| {
+                key.to_str()
+                    .zip(value.to_str())
+                    .map(|(k, v)| format!("{}={}", k, v))
+            })
+            // And append the environment variables that were defined by the caller
+            .chain(self.env_vars.iter().map(|(k, v)| format!("{}={}", k, v)))
             .collect();
 
         for argv in commands {
