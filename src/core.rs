@@ -354,7 +354,7 @@ impl Core {
     }
 
     #[inline]
-    pub(crate) const fn show_context(&self) -> bool {
+    pub const fn show_context(&self) -> bool {
         self.window.show_context
     }
 
