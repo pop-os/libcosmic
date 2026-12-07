@@ -24,7 +24,7 @@ use crate::theme::THEME;
 use crate::widget::{column, container, id_container, menu, nav_bar, popover, row, space};
 use apply::Apply;
 use iced::time::Instant;
-use iced::{Length, Subscription, theme, window};
+use iced::{Length, Padding, Subscription, theme, window};
 pub use settings::Settings;
 use std::borrow::Cow;
 use std::cell::RefCell;
@@ -647,14 +647,12 @@ impl<App: Application> ApplicationExt for App {
         let sharp_corners = core.window.sharp_corners;
         let maximized = core.window.is_maximized;
         let content_container = core.window.content_container;
-        let (nav_progress, raw_context_progress) = core.panel_progress(Instant::now());
+        let show_headerbar = core.window.show_headerbar;
         let context_is_overlay = core.window.context_is_overlay;
+        let (nav_progress, raw_context_progress) = core.panel_progress(Instant::now());
         let nav_bar_enabled = self.nav_bar_enabled();
-        let context = if raw_context_progress > 0.0 || core.show_context() {
-            Some(self.context_drawer())
-        } else {
-            None
-        };
+        let context = (raw_context_progress > 0.0 || core.show_context())
+            .then(|| self.context_drawer().map(crate::Action::App));
         let context_progress = if context.is_some() {
             raw_context_progress
         } else {
@@ -668,23 +666,32 @@ impl<App: Application> ApplicationExt for App {
         let border_padding = core
             .window
             .border_padding
-            .unwrap_or(if maximized { 8 } else { 7 });
+            .unwrap_or(if maximized { 8 } else { 7 }) as f32;
 
-        let main_content_padding = if content_container {
-            let right_padding = if context_is_overlay {
-                border_padding as f32
+        let if_container = |padding: Padding| {
+            if content_container {
+                padding
             } else {
-                border_padding as f32 * (1.0 - context_progress)
-            };
-            let left_padding = border_padding as f32 * (1.0 - nav_progress);
-
-            [0.0, right_padding, 0.0, left_padding]
-        } else {
-            [0.0, 0.0, 0.0, 0.0]
+                Padding::ZERO
+            }
         };
+        let main_content_padding = if_container(
+            Padding::ZERO
+                .right(if context_is_overlay {
+                    border_padding
+                } else {
+                    border_padding * (1.0 - context_progress)
+                })
+                .left(border_padding * (1.0 - nav_progress)),
+        );
+        let inset =
+            Padding::new(border_padding).top(if show_headerbar { 0.0 } else { border_padding });
+        let nav_padding =
+            if_container(inset.right(if is_condensed { border_padding } else { 8.0 }));
+        let pane_padding = if_container(inset);
+        let footer_padding = if_container(inset.top(0));
 
         let mut content_row = row::with_capacity(3);
-
         // Insert nav bar onto the left side of the window.
         if nav_progress > 0.0 {
             let nav = self.nav_bar();
@@ -693,68 +700,36 @@ impl<App: Application> ApplicationExt for App {
                 .width(Length::Shrink)
                 .max_width(core.nav_bar_max_width())
                 .apply(container)
-                .padding([
-                    0,
-                    if is_condensed { border_padding } else { 8 },
-                    border_padding,
-                    border_padding,
-                ]);
+                .padding(nav_padding);
             content_row = content_row.push(crate::widget::Slide::from_left(nav, nav_progress));
         } else {
             content_row = content_row.push(space());
         }
 
         if !nav_bar_enabled || core.show_content() {
-            let main_content = self.view();
+            let main_content = container(self.view().map(crate::Action::App))
+                .padding(main_content_padding)
+                .width(Length::Fill)
+                .height(Length::Fill);
 
-            //TODO: reduce duplication
             let context_width = core.context_width(nav_progress);
             if context_is_overlay {
                 if let Some(context) = context {
-                    content_row = content_row.push(
-                        context
-                            .overlay(
-                                main_content,
-                                main_content_padding,
-                                context_width,
-                                border_padding,
-                                context_progress,
-                            )
-                            .map(crate::Action::App)
-                            .apply(|drawer| {
-                                id_container(
-                                    drawer,
-                                    iced_core::id::Id::new("COSMIC_context_drawer"),
-                                )
-                            }),
-                    );
+                    content_row = content_row.push(id_container(
+                        context.overlay(main_content, context_width, inset, context_progress),
+                        iced_core::id::Id::new("COSMIC_context_drawer"),
+                    ));
                 } else {
-                    content_row = content_row.push(
-                        container(main_content.map(crate::Action::App))
-                            .padding(main_content_padding),
-                    );
+                    content_row = content_row.push(main_content);
                 }
             } else {
                 //TODO: hide content when out of space
-                content_row = content_row.push(
-                    container(main_content.map(crate::Action::App)).padding(main_content_padding),
-                );
+                content_row = content_row.push(main_content);
                 if let Some(context) = context {
-                    content_row = content_row.push(
-                        context
-                            .pane(
-                                context_width,
-                                if content_container { border_padding } else { 0 },
-                                context_progress,
-                            )
-                            .map(crate::Action::App)
-                            .apply(|drawer| {
-                                id_container(
-                                    drawer,
-                                    iced_core::id::Id::new("COSMIC_context_drawer"),
-                                )
-                            }),
-                    );
+                    content_row = content_row.push(id_container(
+                        context.pane(context_width, pane_padding, context_progress),
+                        iced_core::id::Id::new("COSMIC_context_drawer"),
+                    ));
                 } else {
                     //TODO: this element is added to workaround state issues
                     content_row = content_row.push(space());
@@ -762,16 +737,10 @@ impl<App: Application> ApplicationExt for App {
             }
         }
 
-        let content_col = column::with_capacity(2)
-            .push(content_row)
-            .push_maybe(self.footer().map(|footer| {
-                container(footer.map(crate::Action::App)).padding([
-                    0,
-                    border_padding,
-                    border_padding,
-                    border_padding,
-                ])
-            }));
+        let content_col = column::with_capacity(2).push(content_row).push_maybe(
+            self.footer()
+                .map(|footer| container(footer.map(crate::Action::App)).padding(footer_padding)),
+        );
         let content: Element<_> = if content_container {
             content_col
                 .width(Length::Fill)
@@ -792,7 +761,7 @@ impl<App: Application> ApplicationExt for App {
                 .map(|x| if x < 4.0 { x } else { x + 4.0 })
         };
 
-        let headerbar = core.window.show_headerbar.then(|| {
+        let headerbar = show_headerbar.then(|| {
             let mut header = crate::widget::header_bar()
                 .focused(focused)
                 .maximized(maximized)
