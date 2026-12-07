@@ -5,6 +5,8 @@ use crate::Element;
 pub use crate::widget::context_drawer::ContextDrawer;
 
 #[cfg(feature = "about")]
+#[inline]
+#[deprecated(note = "use `cosmic::widget::context_drawer` with `cosmic::widget::about()` instead.")]
 pub fn about<'a, Message: Clone + 'static>(
     about: &'a crate::widget::about::About,
     on_url_press: impl Fn(&'a str) -> Message + 'a,
@@ -13,16 +15,11 @@ pub fn about<'a, Message: Clone + 'static>(
     context_drawer(crate::widget::about(about, on_url_press), on_close)
 }
 
+#[inline]
+#[deprecated(note = "use `cosmic::widget::context_drawer` instead.")]
 pub fn context_drawer<'a, Message: Clone + 'static>(
     content: impl Into<Element<'a, Message>>,
     on_close: Message,
 ) -> ContextDrawer<'a, Message> {
-    ContextDrawer {
-        title: None,
-        actions: None,
-        header: None,
-        content: content.into(),
-        footer: None,
-        on_close,
-    }
+    crate::widget::context_drawer(content, on_close)
 }

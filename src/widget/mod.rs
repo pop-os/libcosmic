@@ -135,7 +135,7 @@ pub use cards::cards;
 
 pub mod context_drawer;
 #[doc(inline)]
-pub use context_drawer::ContextDrawer;
+pub use context_drawer::{ContextDrawer, context_drawer, context_drawer_disabled};
 
 pub mod layer_container;
 #[doc(inline)]
