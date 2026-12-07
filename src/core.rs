@@ -266,8 +266,8 @@ impl Core {
         };
         let was_condensed = self.is_condensed;
         self.is_condensed = (breakpoint * self.scale_factor) > self.window.width;
-        if self.is_condensed && !was_condensed && self.nav_bar.toggled_condensed {
-            self.nav_bar.expanded.go_mut(true, Instant::now());
+        if self.is_condensed && !was_condensed {
+            self.nav_bar.toggled_condensed = false;
         } else if was_condensed && !self.is_condensed {
             if self.nav_bar.toggled_condensed {
                 self.nav_bar.toggled = true;
@@ -408,7 +408,6 @@ impl Core {
             self.nav_bar_set_toggled_condensed(toggled);
         } else {
             self.nav_bar.toggled = toggled;
-            self.nav_bar.toggled_condensed = toggled;
             self.nav_bar_update();
         }
     }
