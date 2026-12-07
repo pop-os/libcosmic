@@ -3,13 +3,12 @@
 
 //! Application API example
 
-use cosmic::app::context_drawer::{self, ContextDrawer};
 use cosmic::app::{Core, Settings, Task};
 use cosmic::executor;
 use cosmic::iced::{alignment, Length, Size};
 use cosmic::prelude::*;
 use cosmic::widget::about::About;
-use cosmic::widget::{self, nav_bar};
+use cosmic::widget::{self, nav_bar, ContextDrawer};
 
 /// Runs application with these settings
 #[rustfmt::skip]
