@@ -7,8 +7,7 @@ use cosmic::app::{Core, Settings, Task};
 use cosmic::executor;
 use cosmic::iced::{alignment, Length, Size};
 use cosmic::prelude::*;
-use cosmic::widget::about::About;
-use cosmic::widget::{self, nav_bar, ContextDrawer};
+use cosmic::widget::{self, about, context_drawer, nav_bar, About, ContextDrawer};
 
 /// Runs application with these settings
 #[rustfmt::skip]
@@ -102,8 +101,8 @@ impl cosmic::Application for App {
     }
 
     fn context_drawer(&self) -> ContextDrawer<'_, Self::Message> {
-        let about = cosmic::widget::about(&self.about, |url| Message::Open(url.to_owned()));
-        cosmic::widget::context_drawer(about, Message::ToggleAbout)
+        let about = about(&self.about, |url| Message::Open(url.to_owned()));
+        context_drawer(about, Message::ToggleAbout)
     }
 
     /// Handle application events here.
