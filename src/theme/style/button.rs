@@ -93,11 +93,17 @@ pub fn appearance(
                 corner_radii = &cosmic.corner_radii.radius_s;
             }
 
-            let (background, text, icon) = color(&cosmic.icon_button);
+            let (background, _, _) = color(&cosmic.icon_button);
             appearance.background = Some(Background::Color(background));
-            // Only override icon button colors when it is disabled
-            appearance.icon_color = if disabled { icon } else { None };
-            appearance.text_color = if disabled { text } else { None };
+            // Enabled icon buttons inherit their container's text color. Disabled ones fade
+            // that same color, as checkboxes and togglers do, instead of using the icon
+            // button's `on_disabled`, which comes from the control tint and so can be an
+            // unrelated hue.
+            if disabled {
+                let faded = Color::from(theme.current_container().on).scale_alpha(0.5);
+                appearance.icon_color = Some(faded);
+                appearance.text_color = Some(faded);
+            }
         }
 
         Button::Image => {
