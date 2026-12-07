@@ -207,14 +207,8 @@ impl Context {
         &self,
         icon: widget::icon::Handle,
     ) -> crate::widget::Button<'a, Message> {
-        let suggested = self.suggested_size(icon.symbolic);
-        let (applet_padding_major_axis, applet_padding_minor_axis) = self.suggested_padding(true);
-        let (_horizontal_padding, _vertical_padding) = if self.is_horizontal() {
-            (applet_padding_major_axis, applet_padding_minor_axis)
-        } else {
-            (applet_padding_minor_axis, applet_padding_major_axis)
-        };
         let symbolic = icon.symbolic;
+        let suggested = self.suggested_size(symbolic);
         let icon = widget::icon(icon)
             .class(if symbolic {
                 theme::Svg::Custom(Rc::new(|theme| iced_widget::svg::Style {
@@ -225,6 +219,7 @@ impl Context {
             })
             .width(Length::Fixed(suggested.0 as f32))
             .height(Length::Fixed(suggested.1 as f32));
+
         self.button_from_element(icon, symbolic)
     }
 
@@ -234,7 +229,8 @@ impl Context {
         use_symbolic_size: bool,
     ) -> crate::widget::Button<'a, Message> {
         let suggested = self.suggested_size(use_symbolic_size);
-        let (applet_padding_major_axis, applet_padding_minor_axis) = self.suggested_padding(true);
+        let (applet_padding_major_axis, applet_padding_minor_axis) =
+            self.suggested_padding(use_symbolic_size);
         let (horizontal_padding, vertical_padding) = if self.is_horizontal() {
             (applet_padding_major_axis, applet_padding_minor_axis)
         } else {
