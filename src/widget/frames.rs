@@ -153,17 +153,18 @@ impl Frames {
     /// # Errors
     ///
     /// IO errors may occur.
-    ///
-    /// # Panics
-    ///
-    /// If there are no frames in the image, this panics.
     pub fn from_decoder<'a, T: AnimationDecoder<'a>>(decoder: T) -> Result<Self, Error> {
         let frames = decoder
             .into_frames()
             .map(|result| result.map(Frame::from))
             .collect::<Result<Vec<_>, _>>()?;
 
-        let first = frames.first().cloned().unwrap();
+        let first = frames.first().cloned().ok_or_else(|| {
+            image_rs::ImageError::Decoding(image_rs::error::DecodingError::new(
+                image_rs::error::ImageFormatHint::Unknown,
+                "the image has no frames",
+            ))
+        })?;
         let total_bytes = frames
             .iter()
             .map(|f| match &f.handle {

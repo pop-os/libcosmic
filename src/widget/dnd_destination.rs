@@ -511,7 +511,8 @@ impl<Message: 'static> Widget<Message, crate::Theme, crate::Renderer>
                 #[cfg(xdg_portal)]
                 if mime_type == FILE_TRANSFER_MIME
                     && let Some(f) = self.on_file_transfer.as_ref()
-                    && let Ok(s) = String::from_utf8(data[..data.len() - 1].to_vec())
+                    && let Some((_, key)) = data.split_last()
+                    && let Ok(s) = String::from_utf8(key.to_vec())
                 {
                     shell.publish(f(s));
                     shell.capture_event();
