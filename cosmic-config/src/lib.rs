@@ -484,6 +484,9 @@ impl ConfigTransaction<'_> {
     pub fn commit(self) -> Result<(), Error> {
         let mut updates = self.updates.lock().unwrap();
         for (key_path, data) in updates.drain(..) {
+            if fs::read(&key_path).is_ok_and(|current| current == data.as_bytes()) {
+                continue;
+            }
             atomicwrites::AtomicFile::new(
                 key_path,
                 atomicwrites::OverwriteBehavior::AllowOverwrite,
