@@ -341,6 +341,7 @@ where
 
         operation.container(None, layout.bounds());
         operation.focusable(Some(&id), layout.bounds(), state);
+        operation.custom(Some(&id), layout.bounds(), state);
     }
 
     fn overlay<'b>(
@@ -479,6 +480,14 @@ impl super::operation::Dropdown for State {
 
     fn open(&mut self) {
         self.open_operation = true;
+    }
+
+    fn close_popup(&mut self, popup: window::Id) {
+        if self.popup_id == popup {
+            self.is_open.store(false, Ordering::SeqCst);
+            self.close_operation = false;
+            self.open_operation = false;
+        }
     }
 }
 
@@ -665,7 +674,7 @@ pub fn update<
                     ..Default::default()
                 },
                 parent_size: None,
-                grab: false,
+                grab: true,
                 close_with_children: true,
             }
                 },

@@ -1384,6 +1384,16 @@ impl<T: Application> Cosmic<T> {
                 {
                     ret = Task::batch([iced::exit::<crate::Action<T::Message>>()]);
                 }
+
+                ret = Task::batch([
+                    ret,
+                    iced_runtime::task::effect::<crate::Action<T::Message>>(
+                        iced_runtime::Action::widget(
+                            crate::widget::dropdown::operation::close_popup::<()>(id),
+                        ),
+                    ),
+                ]);
+
                 return ret;
             }
 
