@@ -145,7 +145,11 @@ impl ColorPickerModel {
                     self.update_recent_colors(applied_color);
                 }
                 self.applied_color = Some(Color::from(srgb));
-                self.active = false;
+                // A drag only applies the color and the picker stays
+                // open for more picking. Only confirming closes it.
+                if matches!(update, ColorPickerUpdate::AppliedColor) {
+                    self.active = false;
+                }
             }
             ColorPickerUpdate::ActivateSegmented(e) => {
                 self.segmented_model.activate(e);
