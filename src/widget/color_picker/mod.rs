@@ -38,7 +38,7 @@ use super::{Icon, button, segmented_control, text, text_input, tooltip};
 #[doc(inline)]
 pub use ColorPickerModel as Model;
 
-const MAX_RECENT: usize = 20;
+pub const MAX_RECENT: usize = 20;
 
 #[derive(Debug, Clone)]
 pub enum ColorPickerUpdate {
@@ -96,7 +96,7 @@ impl ColorPickerModel {
             input_color: color_to_string(hsv, true),
             applied_color: initial,
             fallback_color,
-            recent_colors: Vec::new(), // TODO should all color pickers show the same recent colors?
+            recent_colors: Vec::new(),
             active: false,
             width: Length::Fixed(300.0),
             height: Length::Fixed(200.0),
@@ -211,6 +211,18 @@ impl ColorPickerModel {
     #[must_use]
     pub fn get_applied_color(&self) -> Option<Color> {
         self.applied_color
+    }
+
+    /// Get the recently applied colors, newest first.
+    #[must_use]
+    pub fn recent_colors(&self) -> &[Color] {
+        &self.recent_colors
+    }
+
+    /// Replace the recent colors, newest first, for example with ones an app
+    /// saved. Only the first [`MAX_RECENT`] are kept.
+    pub fn set_recent_colors(&mut self, colors: impl IntoIterator<Item = Color>) {
+        self.recent_colors = colors.into_iter().take(MAX_RECENT).collect();
     }
 
     /// Get the color under the picker's handles, applied or not. It changes
