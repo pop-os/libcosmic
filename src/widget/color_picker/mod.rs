@@ -213,6 +213,13 @@ impl ColorPickerModel {
         self.applied_color
     }
 
+    /// Get the color under the picker's handles, applied or not. It changes
+    /// on every move of a drag, so apps can preview it live.
+    #[must_use]
+    pub fn get_active_color(&self) -> Color {
+        Color::from(palette::Srgb::from_color(self.active_color))
+    }
+
     #[must_use]
     pub fn builder<Message>(
         &self,
