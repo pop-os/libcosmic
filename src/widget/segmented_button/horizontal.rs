@@ -195,7 +195,7 @@ where
 
             let height = f32::from(self.button_height);
 
-            size = limits.height(Length::Fixed(height)).max();
+            size = limits.width(self.width).height(Length::Fixed(height)).max();
 
             let actual_width = size.width as usize;
             let minimum_width = state.buttons_visible * self.minimum_button_width as usize;
