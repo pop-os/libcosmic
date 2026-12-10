@@ -110,6 +110,8 @@ pub struct ColorPickerModel<C: PickerColor = palette::Hsv> {
     #[setters(skip)]
     recent_colors: Vec<Color>,
     #[setters(skip)]
+    recent_id: crate::widget::Id,
+    #[setters(skip)]
     active_alpha: f32,
     active: bool,
     #[setters(skip)]
@@ -143,6 +145,7 @@ impl ColorPickerModel {
             applied_color: initial,
             fallback_color,
             recent_colors: Vec::new(),
+            recent_id: crate::widget::Id::unique(),
             active_alpha: initial.map_or(1.0, |c| c.a),
             active: false,
             mode: std::marker::PhantomData,
@@ -169,6 +172,7 @@ impl ColorPickerModel {
             applied_color: self.applied_color,
             fallback_color: self.fallback_color,
             recent_colors: self.recent_colors,
+            recent_id: self.recent_id,
             active_alpha: self.active_alpha,
             active: self.active,
             mode: std::marker::PhantomData,
@@ -219,7 +223,8 @@ impl<C: PickerColor> ColorPickerModel<C> {
             }
             ColorPickerUpdate::AppliedColor | ColorPickerUpdate::ActionFinished => {
                 let color = self.get_active_color();
-                if let Some(applied_color) = self.applied_color.take() {
+                let recent = self.applied_color.take();
+                if let Some(applied_color) = recent {
                     self.update_recent_colors(applied_color);
                 }
                 self.applied_color = Some(color);
@@ -227,6 +232,16 @@ impl<C: PickerColor> ColorPickerModel<C> {
                 // open for more picking. Only confirming closes it.
                 if matches!(update, ColorPickerUpdate::AppliedColor) {
                     self.active = false;
+                }
+                // The newest recent color is first, so bring it into view.
+                if recent.is_some() {
+                    return iced_widget::scrollable::snap_to(
+                        self.recent_id.clone(),
+                        iced_widget::scrollable::RelativeOffset {
+                            x: Some(0.0),
+                            y: None,
+                        },
+                    );
                 }
             }
             ColorPickerUpdate::ActivateSegmented(e) => {
@@ -333,6 +348,7 @@ impl<C: PickerColor> ColorPickerModel<C> {
             active_color: self.active_color,
             alpha: self.alpha(),
             recent_colors: &self.recent_colors,
+            recent_id: self.recent_id.clone(),
             on_update,
             width: self.width,
             height: self.height,
@@ -360,6 +376,8 @@ pub struct ColorPickerBuilder<'a, Message, C: PickerColor = palette::Hsv> {
     on_update: fn(ColorPickerUpdate<C>) -> Message,
     #[setters(skip)]
     recent_colors: &'a Vec<Color>,
+    #[setters(skip)]
+    recent_id: crate::widget::Id,
     #[setters(skip)]
     must_clear_cache: Rc<AtomicBool>,
     #[setters(skip)]
@@ -619,8 +637,9 @@ where
                     .height(Length::Fixed(f32::from(spacing.space_s + spacing.space_m))),
                 )
                 .width(self.width)
+                .id(self.recent_id.clone())
                 .direction(iced_widget::scrollable::Direction::Horizontal(
-                    scrollable::Scrollbar::new().anchor(scrollable::Anchor::End),
+                    scrollable::Scrollbar::new(),
                 ))
             }]
             .spacing(spacing.space_xxs),
