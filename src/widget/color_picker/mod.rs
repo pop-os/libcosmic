@@ -592,38 +592,39 @@ where
         ])
         .spacing(spacing.space_s);
 
-        if !self.recent_colors.is_empty() {
-            inner = inner.push(horizontal::light().width(self.width));
-            inner = inner.push(
-                column![text(recent_colors_label), {
-                    // TODO get global colors from some cache?
-                    // TODO how to handle overflow? should this use a grid widget for the list or a horizontal scroll and a limit for the max?
-                    crate::widget::scrollable(
-                        Row::with_children(self.recent_colors.iter().map(|c| {
-                            // As on the color area, pressing sets the color and
-                            // releasing finishes, which is when apps apply it.
-                            color_button(
-                                Some(on_update(ColorPickerUpdate::ActionFinished)),
-                                Some(*c),
-                                Length::FillPortion(12),
-                            )
-                            .on_press_down(on_update(ColorPickerUpdate::ActiveColor(C::join(
-                                palette::Hsv::from_color(palette::Srgb::from(*c)),
-                                c.a,
-                            ))))
-                            .into()
-                        }))
-                        .padding([0.0, 0.0, f32::from(spacing.space_m), 0.0])
-                        .spacing(spacing.space_xxs),
-                    )
-                    .width(self.width)
-                    .direction(iced_widget::scrollable::Direction::Horizontal(
-                        scrollable::Scrollbar::new().anchor(scrollable::Anchor::End),
-                    ))
-                }]
-                .spacing(spacing.space_xxs),
-            );
-        }
+        // Shown even while empty, so the first applied color does not make the
+        // picker grow.
+        inner = inner.push(horizontal::light().width(self.width));
+        inner = inner.push(
+            column![text(recent_colors_label), {
+                // TODO get global colors from some cache?
+                // TODO how to handle overflow? should this use a grid widget for the list or a horizontal scroll and a limit for the max?
+                crate::widget::scrollable(
+                    Row::with_children(self.recent_colors.iter().map(|c| {
+                        // As on the color area, pressing sets the color and
+                        // releasing finishes, which is when apps apply it.
+                        color_button(
+                            Some(on_update(ColorPickerUpdate::ActionFinished)),
+                            Some(*c),
+                            Length::FillPortion(12),
+                        )
+                        .on_press_down(on_update(ColorPickerUpdate::ActiveColor(C::join(
+                            palette::Hsv::from_color(palette::Srgb::from(*c)),
+                            c.a,
+                        ))))
+                        .into()
+                    }))
+                    .padding([0.0, 0.0, f32::from(spacing.space_m), 0.0])
+                    .spacing(spacing.space_xxs)
+                    .height(Length::Fixed(f32::from(spacing.space_s + spacing.space_m))),
+                )
+                .width(self.width)
+                .direction(iced_widget::scrollable::Direction::Horizontal(
+                    scrollable::Scrollbar::new().anchor(scrollable::Anchor::End),
+                ))
+            }]
+            .spacing(spacing.space_xxs),
+        );
 
         if let Some(reset_to_default) = self.reset_label.take() {
             inner = inner.push(
