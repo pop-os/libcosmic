@@ -443,7 +443,19 @@ where
             clipboard,
             shell,
             &layout.bounds(),
-        )
+        );
+
+        // A press on the popup's own background must not fall through to the
+        // widgets under it, where the popover would read it as a press outside
+        // and close.
+        if matches!(
+            event,
+            Event::Mouse(mouse::Event::ButtonPressed(_))
+                | Event::Touch(touch::Event::FingerPressed { .. })
+        ) && cursor_position.is_over(layout.bounds())
+        {
+            shell.capture_event();
+        }
     }
 
     fn mouse_interaction(
