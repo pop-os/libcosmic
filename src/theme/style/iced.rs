@@ -768,6 +768,8 @@ impl slider::Catalog for Theme {
                     breakpoint: slider::Breakpoint {
                         color: cosmic.on_bg_color().into(),
                     },
+
+                    outline: Border::default(),
                 }
             }
             Slider::Custom { active, .. } => active(self),
@@ -790,6 +792,15 @@ impl slider::Catalog for Theme {
                 }
                 Slider::Custom { dragging, .. } => dragging(self),
             },
+            slider::Status::Focused => {
+                appearance.outline = Border {
+                    color: cosmic.accent.base.into(),
+                    width: 1.0,
+                    radius: cosmic.corner_radii.radius_xs.into(),
+                };
+
+                appearance
+            }
         }
     }
 }
