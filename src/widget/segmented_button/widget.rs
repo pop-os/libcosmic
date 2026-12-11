@@ -1532,6 +1532,9 @@ where
                 }
                 _ => {}
             }
+            if entity != state.dnd_state.drag_offer.as_ref().map(|dnd| dnd.data) {
+                shell.request_redraw();
+            }
         }
 
         if cursor_position.is_over(my_bounds) {
