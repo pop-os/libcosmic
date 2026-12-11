@@ -1337,9 +1337,13 @@ where
                     };
                     state.offer_mimes.clone_from(&mimes);
 
-                    _ = state
-                        .dnd_state
-                        .on_enter::<Message>(*x, *y, mimes, on_dnd_enter, entity);
+                    if let Some(message) =
+                        state
+                            .dnd_state
+                            .on_enter::<Message>(*x, *y, mimes, on_dnd_enter, entity)
+                    {
+                        shell.publish(message);
+                    }
                 }
                 DndEvent::Offer(id, OfferEvent::LeaveDestination) if Some(my_id) != *id => {}
                 DndEvent::Offer(id, leave)
