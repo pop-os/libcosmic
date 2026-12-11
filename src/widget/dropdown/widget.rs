@@ -266,6 +266,13 @@ where
         shell: &mut Shell<'_, Message>,
         _viewport: &Rectangle,
     ) {
+        let state = tree.state.downcast_mut::<State>();
+
+        if state.needs_redraw {
+            state.needs_redraw = false;
+            shell.request_redraw();
+        }
+
         update::<S, Message, AppMessage>(
             event,
             layout,
@@ -425,6 +432,7 @@ pub struct State {
     selections: Vec<crate::Plain>,
     popup_id: window::Id,
     focused: bool,
+    needs_redraw: bool,
 }
 
 impl State {
@@ -445,6 +453,7 @@ impl State {
             close_operation: false,
             open_operation: false,
             focused: false,
+            needs_redraw: false,
         }
     }
 
@@ -465,10 +474,12 @@ impl operation::Focusable for State {
     }
 
     fn focus(&mut self) {
+        self.needs_redraw |= !self.focused;
         self.focused = true;
     }
 
     fn unfocus(&mut self) {
+        self.needs_redraw |= self.focused;
         self.focused = false;
     }
 }
@@ -487,6 +498,7 @@ impl super::operation::Dropdown for State {
             self.is_open.store(false, Ordering::SeqCst);
             self.close_operation = false;
             self.open_operation = false;
+            self.needs_redraw = true;
         }
     }
 }
