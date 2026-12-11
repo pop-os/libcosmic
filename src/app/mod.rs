@@ -203,6 +203,7 @@ where
     #[cfg(feature = "desktop")]
     image_extras::register();
 
+    use futures::future::{Either, select};
     use std::collections::HashMap;
 
     let activation_token = std::env::var("XDG_ACTIVATION_TOKEN").ok();
@@ -240,13 +241,33 @@ where
             platform_data.insert("desktop-startup-id", startup_id.into());
         }
 
-        let res = if let Some(action) = flags.action() {
-            let action = action.to_string();
-            proxy
-                .activate_action(&action, flags.args(), platform_data)
-                .await
-        } else {
-            proxy.activate(platform_data).await
+        let call = std::pin::pin!(async {
+            if let Some(action) = flags.action() {
+                let action = action.to_string();
+                proxy
+                    .activate_action(&action, flags.args(), platform_data)
+                    .await
+            } else {
+                proxy.activate(platform_data).await
+            }
+        });
+
+        let timeout = std::pin::pin!(async {
+            let delay = std::time::Duration::from_secs(25);
+            #[cfg(feature = "tokio")]
+            tokio::time::sleep(delay).await;
+            #[cfg(all(feature = "smol", not(feature = "tokio")))]
+            smol::Timer::after(delay).await;
+            #[cfg(not(any(feature = "tokio", feature = "smol")))]
+            std::future::pending::<()>().await;
+        });
+
+        let res = match select(call, timeout).await {
+            Either::Left((res, _)) => res,
+            Either::Right(((), _)) => {
+                tracing::warn!("Timed out activating another instance");
+                return Some(false);
+            }
         };
 
         match res {
