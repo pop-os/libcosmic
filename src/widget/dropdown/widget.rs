@@ -404,6 +404,7 @@ pub struct State {
     menu: menu::State,
     keyboard_modifiers: keyboard::Modifiers,
     is_open: Arc<AtomicBool>,
+    pressed: bool,
     close_operation: bool,
     open_operation: bool,
     hovered_option: Arc<Mutex<Option<usize>>>,
@@ -423,6 +424,7 @@ impl State {
             menu: menu::State::default(),
             keyboard_modifiers: keyboard::Modifiers::default(),
             is_open: Arc::new(AtomicBool::new(false)),
+            pressed: false,
             hovered_option: Arc::new(Mutex::new(None)),
             selections: Vec::new(),
             hashes: Vec::new(),
@@ -682,7 +684,9 @@ pub fn update<
         Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
         | Event::Touch(touch::Event::FingerPressed { .. }) => {
             let is_open = state.is_open.load(Ordering::Relaxed);
-            if is_open {
+            let is_over = cursor.is_over(layout.bounds());
+
+            if is_open && !is_over {
                 // Event wasn't processed by overlay, so cursor was clicked either outside it's
                 // bounds or on the drop-down, either way we close the overlay.
                 state.is_open.store(false, Ordering::Relaxed);
@@ -692,9 +696,33 @@ pub fn update<
                     shell.publish(on_close(surface::action::destroy_popup(state.popup_id)));
                 }
                 shell.capture_event();
-            } else if cursor.is_over(layout.bounds()) {
-                open(shell, state, on_selected);
+            } else {
+                state.pressed = is_over;
+
+                if is_over {
+                    shell.capture_event();
+                }
+            }
+        }
+        Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
+        | Event::Touch(touch::Event::FingerLifted { .. }) => {
+            if std::mem::take(&mut state.pressed) {
                 shell.capture_event();
+
+                if cursor.is_over(layout.bounds()) {
+                    let is_open = state.is_open.load(Ordering::Relaxed);
+
+                    if is_open {
+                        state.is_open.store(false, Ordering::Relaxed);
+                        shell.request_redraw();
+                        #[cfg(wayland_platform)]
+                        if let Some(on_close) = on_surface_action {
+                            shell.publish(on_close(surface::action::destroy_popup(state.popup_id)));
+                        }
+                    } else {
+                        open(shell, state, on_selected);
+                    }
+                }
             }
         }
         Event::Mouse(mouse::Event::WheelScrolled {

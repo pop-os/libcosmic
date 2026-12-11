@@ -5,7 +5,7 @@ use crate::widget::Container;
 use iced_core::event::Event;
 use iced_core::layout::{self, Layout};
 use iced_core::text::{self, Text};
-use iced_core::widget::Tree;
+use iced_core::widget::tree::{self, Tree};
 use iced_core::{
     Border, Clipboard, Element, Length, Padding, Pixels, Point, Rectangle, Renderer, Shadow, Shell,
     Size, Vector, Widget, alignment, mouse, overlay, renderer, svg, touch,
@@ -265,6 +265,11 @@ impl<Message> iced_core::Overlay<Message, crate::Theme, crate::Renderer> for Ove
     }
 }
 
+#[derive(Debug, Default)]
+struct InnerListState {
+    pressed: Option<usize>,
+}
+
 struct InnerList<'a, S, Item, Message> {
     options: &'a Model<S, Item>,
     hovered_option: &'a mut Option<Item>,
@@ -276,12 +281,72 @@ struct InnerList<'a, S, Item, Message> {
     text_line_height: text::LineHeight,
 }
 
+impl<S, Item, Message> InnerList<'_, S, Item, Message>
+where
+    S: AsRef<str>,
+    Item: Clone + PartialEq,
+{
+    /// Finds the option under `position`, returning its index among the options
+    /// and a clone of its item.
+    fn option_at(
+        &self,
+        position: Point,
+        bounds: Rectangle,
+        renderer: &crate::Renderer,
+    ) -> Option<(usize, Item)> {
+        let text_size = self
+            .text_size
+            .unwrap_or_else(|| text::Renderer::default_size(renderer).0);
+
+        let text_line_height = f32::from(self.text_line_height.to_absolute(Pixels(text_size)));
+
+        let heights = self
+            .options
+            .element_heights(self.padding.y(), text_line_height);
+
+        let mut current_offset = 0.0;
+        let mut option_index = 0;
+
+        for (element, elem_height) in self.options.elements().zip(heights) {
+            let element_bounds = Rectangle {
+                x: 0.0,
+                y: current_offset,
+                width: bounds.width,
+                height: elem_height,
+            };
+
+            if element_bounds.contains(position) {
+                return match element {
+                    OptionElement::Option((_, item)) => Some((option_index, item.clone())),
+                    _ => None,
+                };
+            }
+
+            if matches!(element, OptionElement::Option(_)) {
+                option_index += 1;
+            }
+
+            current_offset += elem_height;
+        }
+
+        None
+    }
+}
+
 impl<S, Item, Message> Widget<Message, crate::Theme, crate::Renderer>
     for InnerList<'_, S, Item, Message>
 where
     S: AsRef<str>,
     Item: Clone + PartialEq,
 {
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<InnerListState>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(InnerListState::default())
+    }
+
     fn size(&self) -> Size<Length> {
         Size::new(Length::Fill, Length::Shrink)
     }
@@ -330,7 +395,7 @@ where
 
     fn update(
         &mut self,
-        _state: &mut Tree,
+        state: &mut Tree,
         event: &Event,
         layout: Layout<'_>,
         cursor: mouse::Cursor,
@@ -342,11 +407,41 @@ where
         let bounds = layout.bounds();
 
         match event {
-            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => {
-                if cursor.is_over(bounds)
-                    && let Some(item) = self.hovered_option.as_ref()
-                {
-                    shell.publish((self.on_selected)(item.clone()));
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
+            | Event::Touch(touch::Event::FingerPressed { .. }) => {
+                let pressed = cursor
+                    .position_in(bounds)
+                    .and_then(|position| self.option_at(position, bounds, renderer));
+
+                let previous_hover_option = self.hovered_option.take();
+                *self.hovered_option = pressed.as_ref().map(|(_, item)| item.clone());
+
+                state.state.downcast_mut::<InnerListState>().pressed =
+                    pressed.as_ref().map(|(index, _)| *index);
+
+                if *self.hovered_option != previous_hover_option {
+                    shell.request_redraw();
+                }
+
+                if pressed.is_some() {
+                    shell.capture_event();
+                }
+            }
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
+            | Event::Touch(touch::Event::FingerLifted { .. }) => {
+                let pressed = state.state.downcast_mut::<InnerListState>().pressed.take();
+
+                if let Some(pressed) = pressed {
+                    let released = cursor
+                        .position_in(bounds)
+                        .and_then(|position| self.option_at(position, bounds, renderer));
+
+                    if let Some((index, item)) = released
+                        && index == pressed
+                    {
+                        shell.publish((self.on_selected)(item));
+                    }
+
                     shell.capture_event();
                 }
             }
@@ -403,53 +498,6 @@ where
                 if self.hovered_option.is_some() {
                     *self.hovered_option = None;
                     shell.request_redraw();
-                }
-            }
-            Event::Touch(touch::Event::FingerPressed { .. }) => {
-                if let Some(cursor_position) = cursor.position_in(bounds) {
-                    let text_size = self
-                        .text_size
-                        .unwrap_or_else(|| text::Renderer::default_size(renderer).0);
-
-                    let text_line_height =
-                        f32::from(self.text_line_height.to_absolute(Pixels(text_size)));
-
-                    let heights = self
-                        .options
-                        .element_heights(self.padding.y(), text_line_height);
-
-                    let mut current_offset = 0.0;
-
-                    let previous_hover_option = self.hovered_option.take();
-
-                    for (element, elem_height) in self.options.elements().zip(heights) {
-                        let bounds = Rectangle {
-                            x: 0.0,
-                            y: 0.0 + current_offset,
-                            width: bounds.width,
-                            height: elem_height,
-                        };
-
-                        if bounds.contains(cursor_position) {
-                            *self.hovered_option = if let OptionElement::Option((_, item)) = element
-                            {
-                                if previous_hover_option.as_ref() == Some(item) {
-                                    previous_hover_option
-                                } else {
-                                    Some(item.clone())
-                                }
-                            } else {
-                                None
-                            };
-
-                            if let Some(item) = self.hovered_option {
-                                shell.publish((self.on_selected)(item.clone()));
-                            }
-
-                            break;
-                        }
-                        current_offset += elem_height;
-                    }
                 }
             }
             _ => {}

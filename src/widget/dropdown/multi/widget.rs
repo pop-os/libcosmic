@@ -220,6 +220,7 @@ pub struct State<Item: Clone + PartialEq + 'static> {
     menu: menu::State,
     keyboard_modifiers: keyboard::Modifiers,
     is_open: bool,
+    pressed: bool,
     hovered_option: Option<Item>,
     selections: Vec<(Item, crate::Plain)>,
     descriptions: Vec<crate::Plain>,
@@ -236,6 +237,7 @@ impl<Item: Clone + PartialEq + 'static> State<Item> {
             menu: menu::State::default(),
             keyboard_modifiers: keyboard::Modifiers::default(),
             is_open: false,
+            pressed: false,
             hovered_option: None,
             selections: Vec::new(),
             descriptions: Vec::new(),
@@ -317,18 +319,37 @@ pub fn update<'a, S: AsRef<str>, Message, Item: Clone + PartialEq + 'static + 'a
         Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
         | Event::Touch(touch::Event::FingerPressed { .. }) => {
             let state = state();
+            let is_over = cursor.is_over(layout.bounds());
 
-            if state.is_open {
+            if state.is_open && !is_over {
                 // Event wasn't processed by overlay, so cursor was clicked either outside it's
                 // bounds or on the drop-down, either way we close the overlay.
                 state.is_open = false;
 
                 shell.capture_event();
-            } else if cursor.is_over(layout.bounds()) {
-                state.is_open = true;
-                state.hovered_option = selections.selected.clone();
+            } else {
+                state.pressed = is_over;
 
+                if is_over {
+                    shell.capture_event();
+                }
+            }
+        }
+        Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
+        | Event::Touch(touch::Event::FingerLifted { .. }) => {
+            let state = state();
+
+            if std::mem::take(&mut state.pressed) {
                 shell.capture_event();
+
+                if cursor.is_over(layout.bounds()) {
+                    if state.is_open {
+                        state.is_open = false;
+                    } else {
+                        state.is_open = true;
+                        state.hovered_option = selections.selected.clone();
+                    }
+                }
             }
         }
         Event::Mouse(mouse::Event::WheelScrolled {

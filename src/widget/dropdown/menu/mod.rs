@@ -12,7 +12,7 @@ use crate::widget::{Container, RcWrapper, icon};
 use iced_core::event::Event;
 use iced_core::layout::{self, Layout};
 use iced_core::text::{self, Text};
-use iced_core::widget::Tree;
+use iced_core::widget::tree::{self, Tree};
 use iced_core::{
     Border, Clipboard, Element, Length, Padding, Pixels, Point, Rectangle, Renderer, Shadow, Shell,
     Size, Vector, Widget, alignment, mouse, overlay, renderer, svg, touch,
@@ -408,6 +408,11 @@ impl<'a, Message: Clone + 'a> From<Overlay<'a, Message>> for crate::Element<'a, 
     }
 }
 
+#[derive(Debug, Default)]
+struct ListState {
+    pressed: Option<usize>,
+}
+
 struct List<'a, S: AsRef<str>, Message>
 where
     [S]: std::borrow::ToOwned,
@@ -424,11 +429,37 @@ where
     text_line_height: text::LineHeight,
 }
 
+impl<S: AsRef<str>, Message> List<'_, S, Message>
+where
+    [S]: std::borrow::ToOwned,
+{
+    fn option_at(&self, position: Point, renderer: &crate::Renderer) -> Option<usize> {
+        let text_size = self
+            .text_size
+            .unwrap_or_else(|| text::Renderer::default_size(renderer).0);
+
+        let option_height =
+            f32::from(self.text_line_height.to_absolute(Pixels(text_size))) + self.padding.y();
+
+        let index = (position.y / option_height) as usize;
+
+        (index < self.options.len()).then_some(index)
+    }
+}
+
 impl<S: AsRef<str>, Message> Widget<Message, crate::Theme, crate::Renderer> for List<'_, S, Message>
 where
     [S]: std::borrow::ToOwned,
     Message: Clone,
 {
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<ListState>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(ListState::default())
+    }
+
     fn size(&self) -> Size<Length> {
         Size::new(Length::Fill, Length::Shrink)
     }
@@ -462,7 +493,7 @@ where
 
     fn update(
         &mut self,
-        _state: &mut Tree,
+        state: &mut Tree,
         event: &Event,
         layout: Layout<'_>,
         cursor: mouse::Cursor,
@@ -472,15 +503,43 @@ where
         _viewport: &Rectangle,
     ) {
         match event {
-            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => {
-                let hovered_guard = self.hovered_option.lock().unwrap();
-                if cursor.is_over(layout.bounds())
-                    && let Some(index) = *hovered_guard
-                {
-                    shell.publish((self.on_selected)(index));
-                    if let Some(close_on_selected) = self.close_on_selected.as_ref() {
-                        shell.publish(close_on_selected.clone());
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
+            | Event::Touch(touch::Event::FingerPressed { .. }) => {
+                let pressed = cursor
+                    .position_in(layout.bounds())
+                    .and_then(|position| self.option_at(position, renderer));
+
+                let mut hovered_guard = self.hovered_option.lock().unwrap();
+
+                if *hovered_guard != pressed {
+                    *hovered_guard = pressed;
+                    shell.request_redraw();
+                }
+
+                drop(hovered_guard);
+
+                state.state.downcast_mut::<ListState>().pressed = pressed;
+
+                if pressed.is_some() {
+                    shell.capture_event();
+                }
+            }
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
+            | Event::Touch(touch::Event::FingerLifted { .. }) => {
+                let pressed = state.state.downcast_mut::<ListState>().pressed.take();
+
+                if let Some(pressed) = pressed {
+                    let released = cursor
+                        .position_in(layout.bounds())
+                        .and_then(|position| self.option_at(position, renderer));
+
+                    if released == Some(pressed) {
+                        shell.publish((self.on_selected)(pressed));
+                        if let Some(close_on_selected) = self.close_on_selected.as_ref() {
+                            shell.publish(close_on_selected.clone());
+                        }
                     }
+
                     shell.capture_event();
                 }
             }
@@ -521,28 +580,6 @@ where
                 if hovered_guard.is_some() {
                     *hovered_guard = None;
                     shell.request_redraw();
-                }
-            }
-            Event::Touch(touch::Event::FingerPressed { .. }) => {
-                if let Some(cursor_position) = cursor.position_in(layout.bounds()) {
-                    let text_size = self
-                        .text_size
-                        .unwrap_or_else(|| text::Renderer::default_size(renderer).0);
-
-                    let option_height =
-                        f32::from(self.text_line_height.to_absolute(Pixels(text_size)))
-                            + self.padding.y();
-                    let mut hovered_guard = self.hovered_option.lock().unwrap();
-
-                    *hovered_guard = Some((cursor_position.y / option_height) as usize);
-
-                    if let Some(index) = *hovered_guard {
-                        shell.publish((self.on_selected)(index));
-                        if let Some(close_on_selected) = self.close_on_selected.as_ref() {
-                            shell.publish(close_on_selected.clone());
-                        }
-                        shell.capture_event();
-                    }
                 }
             }
             _ => {}
