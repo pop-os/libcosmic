@@ -8,9 +8,10 @@ use derive_setters::Setters;
 use iced_core::event::Event;
 use iced_core::text::{self, Text};
 use iced_core::widget::tree::{self, Tree};
+use iced_core::widget::{Id, operation};
 use iced_core::{
-    Clipboard, Layout, Length, Padding, Pixels, Rectangle, Shadow, Shell, Size, Vector, Widget,
-    alignment, keyboard, layout, mouse, overlay, renderer, svg, touch,
+    Border, Clipboard, Layout, Length, Padding, Pixels, Rectangle, Shadow, Shell, Size, Vector,
+    Widget, alignment, keyboard, layout, mouse, overlay, renderer, svg, touch,
 };
 use iced_widget::pick_list;
 
@@ -126,6 +127,13 @@ impl<'a, S: AsRef<str>, Message: 'a, Item: Clone + PartialEq + 'static>
         shell: &mut Shell<'_, Message>,
         _viewport: &Rectangle,
     ) {
+        let state = tree.state.downcast_mut::<State<Item>>();
+
+        if state.needs_redraw {
+            state.needs_redraw = false;
+            shell.request_redraw();
+        }
+
         update(
             event,
             layout,
@@ -135,6 +143,20 @@ impl<'a, S: AsRef<str>, Message: 'a, Item: Clone + PartialEq + 'static>
             self.selections,
             || tree.state.downcast_mut::<State<Item>>(),
         );
+    }
+
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        _renderer: &crate::Renderer,
+        operation: &mut dyn operation::Operation,
+    ) {
+        let state = tree.state.downcast_mut::<State<Item>>();
+        let id = state.id.clone();
+
+        operation.container(None, layout.bounds());
+        operation.focusable(Some(&id), layout.bounds(), state);
     }
 
     fn mouse_interaction(
@@ -219,13 +241,37 @@ pub struct State<Item: Clone + PartialEq + 'static> {
     icon: Option<svg::Handle>,
     menu: menu::State,
     keyboard_modifiers: keyboard::Modifiers,
+    id: Id,
+    focused: bool,
+    needs_redraw: bool,
     is_open: bool,
     hovered_option: Option<Item>,
     selections: Vec<(Item, crate::Plain)>,
     descriptions: Vec<crate::Plain>,
 }
 
+impl<Item: Clone + PartialEq + 'static> operation::Focusable for State<Item> {
+    fn is_focused(&self) -> bool {
+        self.is_focused()
+    }
+
+    fn focus(&mut self) {
+        self.needs_redraw |= !self.focused;
+        self.focused = true;
+    }
+
+    fn unfocus(&mut self) {
+        self.needs_redraw |= self.focused;
+        self.focused = false;
+    }
+}
+
 impl<Item: Clone + PartialEq + 'static> State<Item> {
+    /// Whether the [`Dropdown`] is focused, and not open.
+    pub fn is_focused(&self) -> bool {
+        self.focused && !self.is_open
+    }
+
     /// Creates a new [`State`] for a [`Dropdown`].
     pub fn new() -> Self {
         Self {
@@ -235,6 +281,9 @@ impl<Item: Clone + PartialEq + 'static> State<Item> {
             },
             menu: menu::State::default(),
             keyboard_modifiers: keyboard::Modifiers::default(),
+            id: Id::unique(),
+            focused: false,
+            needs_redraw: false,
             is_open: false,
             hovered_option: None,
             selections: Vec::new(),
@@ -323,11 +372,13 @@ pub fn update<'a, S: AsRef<str>, Message, Item: Clone + PartialEq + 'static + 'a
                 // bounds or on the drop-down, either way we close the overlay.
                 state.is_open = false;
 
+                shell.request_redraw();
                 shell.capture_event();
             } else if cursor.is_over(layout.bounds()) {
                 state.is_open = true;
                 state.hovered_option = selections.selected.clone();
 
+                shell.request_redraw();
                 shell.capture_event();
             }
         }
@@ -351,6 +402,32 @@ pub fn update<'a, S: AsRef<str>, Message, Item: Clone + PartialEq + 'static + 'a
             let state = state();
 
             state.keyboard_modifiers = *modifiers;
+        }
+        Event::Keyboard(keyboard::Event::KeyPressed {
+            key: keyboard::Key::Named(keyboard::key::Named::Enter),
+            modifiers,
+            ..
+        }) if modifiers.is_empty() => {
+            let state = state();
+
+            if state.is_focused() {
+                state.is_open = true;
+                state.hovered_option = selections.selected.clone();
+
+                shell.request_redraw();
+                shell.capture_event();
+            }
+        }
+        Event::Gamepad(_) => {
+            let state = state();
+
+            if state.is_focused() && crate::gamepad::is_activate(event) {
+                state.is_open = true;
+                state.hovered_option = selections.selected.clone();
+
+                shell.request_redraw();
+                shell.capture_event();
+            }
         }
         _ => {}
     }
@@ -395,12 +472,9 @@ pub fn overlay<'a, S: AsRef<str>, Message: 'a, Item: Clone + PartialEq + 'static
             &mut state.menu,
             selections,
             &mut state.hovered_option,
+            &mut state.is_open,
             selections.selected.as_ref(),
-            |option| {
-                state.is_open = false;
-
-                (on_selected)(option)
-            },
+            on_selected,
             None,
         )
         .width({
@@ -513,6 +587,23 @@ pub fn draw<'a, S, Item: Clone + PartialEq + 'static>(
         },
         style.background,
     );
+
+    if state.is_focused() {
+        iced_core::Renderer::fill_quad(
+            renderer,
+            renderer::Quad {
+                bounds,
+                border: Border {
+                    radius: style.border.radius,
+                    width: 1.0,
+                    color: theme.cosmic().accent.base.into(),
+                },
+                shadow: Shadow::default(),
+                snap: true,
+            },
+            iced_core::Color::TRANSPARENT,
+        );
+    }
 
     if let Some(handle) = state.icon.as_ref() {
         let svg_handle = iced_core::Svg::new(handle.clone()).color(style.text_color);
