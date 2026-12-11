@@ -1437,6 +1437,10 @@ where
                             None::<fn(_, _, _) -> Message>,
                             None,
                         );
+                        // Forget the item, so that re-entering it is an enter again.
+                        if let Some(dnd) = state.dnd_state.drag_offer.as_mut() {
+                            dnd.data = None;
+                        }
                         if let Some(on_dnd_leave) = self.on_dnd_leave.as_ref()
                             && let Some(Some(entity)) = entity
                         {
