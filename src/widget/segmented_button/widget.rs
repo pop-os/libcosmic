@@ -1347,8 +1347,13 @@ where
                 }
                 DndEvent::Offer(id, OfferEvent::LeaveDestination) if Some(my_id) != *id => {}
                 DndEvent::Offer(id, leave)
-                    if matches!(leave, OfferEvent::Leave | OfferEvent::LeaveDestination)
-                        && Some(my_id) == *id =>
+                    if (matches!(leave, OfferEvent::Leave | OfferEvent::LeaveDestination)
+                        && Some(my_id) == *id)
+                        // Leaving the surface carries no destination id. A leave may also
+                        // follow a drop, where the offer must survive until its data arrives.
+                        || (matches!(leave, OfferEvent::Leave)
+                            && id.is_none()
+                            && state.dnd_state.drag_offer.as_ref().is_some_and(|o| !o.dropped)) =>
                 {
                     state.drop_hint = None;
                     self.emit_drop_hint(shell, state.drop_hint);
