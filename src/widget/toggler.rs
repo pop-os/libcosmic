@@ -248,11 +248,16 @@ impl<'a, Message> Widget<Message, crate::Theme, crate::Renderer> for Toggler<'a,
         }
 
         match event {
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
+            | Event::Touch(touch::Event::FingerPressed { .. }) => {
+                state.pressed = cursor_position.is_over(layout.bounds());
+            }
             Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
             | Event::Touch(touch::Event::FingerLifted { .. }) => {
                 let mouse_over = cursor_position.is_over(layout.bounds());
 
-                if mouse_over {
+                // Ignore releases whose press went elsewhere
+                if std::mem::take(&mut state.pressed) && mouse_over {
                     shell.publish((on_toggle)(!self.is_toggled));
                     state.anim.changed(self.duration);
                     state.prev_toggled = !self.is_toggled;
@@ -457,4 +462,5 @@ pub struct State {
     anim: anim::State,
     prev_toggled: bool,
     hovered: bool,
+    pressed: bool,
 }
