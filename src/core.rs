@@ -111,7 +111,7 @@ pub struct Core {
     #[cfg(feature = "applet")]
     pub applet: crate::applet::Context,
 
-    #[cfg(feature = "single-instance")]
+    #[cfg(all(feature = "single-instance", free_unix))]
     pub(crate) single_instance: bool,
 
     #[cfg(all(feature = "dbus-config", target_os = "linux"))]
@@ -190,7 +190,7 @@ impl Default for Core {
             focused_window: Vec::new(),
             #[cfg(feature = "applet")]
             applet: crate::applet::Context::default(),
-            #[cfg(feature = "single-instance")]
+            #[cfg(all(feature = "single-instance", free_unix))]
             single_instance: false,
             #[cfg(all(feature = "dbus-config", target_os = "linux"))]
             settings_daemon: None,

@@ -189,7 +189,7 @@ pub fn run<App: Application>(settings: Settings, flags: App::Flags) -> iced::Res
     }
 }
 
-#[cfg(feature = "single-instance")]
+#[cfg(all(feature = "single-instance", free_unix))]
 /// Launch a COSMIC application with the given [`Settings`].
 /// If the application is already running, the arguments will be passed to the
 /// running instance.
@@ -523,7 +523,7 @@ where
     }
 
     /// Handles dbus activation messages
-    #[cfg(feature = "single-instance")]
+    #[cfg(all(feature = "single-instance", free_unix))]
     fn dbus_activation(&mut self, msg: crate::dbus_activation::Message) -> Task<Self::Message> {
         Task::none()
     }
@@ -531,7 +531,7 @@ where
     /// Invoked on connect to dbus session socket used for dbus activation
     ///
     /// Can be used to expose custom interfaces on the same owned name.
-    #[cfg(feature = "single-instance")]
+    #[cfg(all(feature = "single-instance", free_unix))]
     fn dbus_connection(&mut self, conn: zbus::Connection) -> Task<Self::Message> {
         Task::none()
     }

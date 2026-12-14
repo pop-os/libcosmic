@@ -3,7 +3,7 @@
 
 #[cfg(feature = "winit")]
 use crate::app;
-#[cfg(feature = "single-instance")]
+#[cfg(all(feature = "single-instance", free_unix))]
 use crate::dbus_activation;
 
 pub const fn app<M>(message: M) -> Action<M> {
@@ -31,7 +31,7 @@ pub enum Action<M> {
     #[cfg(feature = "winit")]
     /// Internal messages to be handled by libcosmic.
     Cosmic(app::Action),
-    #[cfg(feature = "single-instance")]
+    #[cfg(all(feature = "single-instance", free_unix))]
     /// Dbus activation messages
     DbusActivation(dbus_activation::Message),
     /// Surface (popup, subsurface, window, layer shell) requests, handled by libcosmic.
@@ -47,7 +47,7 @@ impl<M: 'static> Action<M> {
             Action::App(message) => Action::App(f(message)),
             #[cfg(feature = "winit")]
             Action::Cosmic(action) => Action::Cosmic(action),
-            #[cfg(feature = "single-instance")]
+            #[cfg(all(feature = "single-instance", free_unix))]
             Action::DbusActivation(message) => Action::DbusActivation(message),
             Action::Surface(action) => Action::Surface(action.map(f)),
             Action::None => Action::None,
@@ -63,7 +63,7 @@ impl<M: 'static> Action<Action<M>> {
             Action::App(action) => action,
             #[cfg(feature = "winit")]
             Action::Cosmic(action) => Action::Cosmic(action),
-            #[cfg(feature = "single-instance")]
+            #[cfg(all(feature = "single-instance", free_unix))]
             Action::DbusActivation(message) => Action::DbusActivation(message),
             Action::Surface(action) => Action::Surface(action.flatten()),
             Action::None => Action::None,

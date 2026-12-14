@@ -506,7 +506,7 @@ where
             crate::Action::Cosmic(message) => self.cosmic_update(message),
             crate::Action::Surface(action) => self.surface_update(action),
             crate::Action::None => iced::Task::none(),
-            #[cfg(feature = "single-instance")]
+            #[cfg(all(feature = "single-instance", free_unix))]
             crate::Action::DbusActivation(message) => {
                 let mut task = self.app.dbus_activation(message);
 
@@ -720,7 +720,7 @@ where
             subscriptions.push(window::frames().map(|_| crate::Action::None));
         }
 
-        #[cfg(feature = "single-instance")]
+        #[cfg(all(feature = "single-instance", free_unix))]
         if self.app.core().single_instance {
             subscriptions.push(crate::dbus_activation::subscription::<T>());
         }
@@ -1259,7 +1259,7 @@ impl<T: Application> Cosmic<T> {
                 }
             }
 
-            #[cfg(feature = "single-instance")]
+            #[cfg(all(feature = "single-instance", free_unix))]
             Action::DbusConnection(conn) => {
                 return self.app.dbus_connection(conn);
             }

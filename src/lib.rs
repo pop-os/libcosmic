@@ -128,9 +128,9 @@ pub use cosmic_config;
 #[doc(inline)]
 pub use cosmic_theme;
 
-#[cfg(feature = "single-instance")]
+#[cfg(all(feature = "single-instance", free_unix))]
 pub mod dbus_activation;
-#[cfg(feature = "single-instance")]
+#[cfg(all(feature = "single-instance", free_unix))]
 pub use dbus_activation::DbusActivation;
 
 #[cfg(feature = "desktop")]
