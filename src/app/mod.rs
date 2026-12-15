@@ -539,7 +539,7 @@ where
     }
 
     /// Invoked on directional navigation by the user with arrow keys or a
-    /// directional pad.
+    /// directional pad, or synthesized by the application
     ///
     /// Overrides libcosmic automatic handling of directional navigation.
     fn directional_navigation(
@@ -563,6 +563,20 @@ pub trait ApplicationExt: Application {
 
     /// Minimizes the window.
     fn minimize(&mut self) -> Task<Self::Message>;
+
+    /// Emits synthetic directional navigation input for the currently focused window, falling
+    /// back to the main window.
+    #[cfg(feature = "winit")]
+    fn navigate(&mut self, dir: Direction) -> Task<Self::Message> {
+        self.core().navigate_focused(dir)
+    }
+
+    /// Emits synthetic directional navigation input for the given window.
+    #[cfg(feature = "winit")]
+    fn navigate_window(&mut self, id: window::Id, dir: Direction) -> Task<Self::Message> {
+        self.core().navigate(Some(id), dir)
+    }
+
     /// Get the title of the main window.
 
     #[cfg(not(feature = "multi-window"))]

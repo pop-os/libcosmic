@@ -618,6 +618,30 @@ impl Core {
         crate::command::minimize(id)
     }
 
+    /// Emits synthetic directional navigation input for the given window, falling back to the
+    /// main window.
+    #[cfg(feature = "winit")]
+    pub fn navigate<M: Send + 'static>(
+        &self,
+        id: Option<window::Id>,
+        dir: crate::direction::Direction,
+    ) -> crate::app::Task<M> {
+        let Some(id) = id.or(self.main_window) else {
+            return iced::Task::none();
+        };
+        crate::command::direction(id, dir)
+    }
+
+    /// Emits synthetic directional navigation input for the currently focused window, falling
+    /// back to the main window.
+    #[cfg(feature = "winit")]
+    pub fn navigate_focused<M: Send + 'static>(
+        &self,
+        dir: crate::direction::Direction,
+    ) -> crate::app::Task<M> {
+        self.navigate(self.focused_window().or(self.main_window), dir)
+    }
+
     #[cfg(feature = "winit")]
     pub fn set_title<M: Send + 'static>(
         &self,

@@ -34,6 +34,21 @@ pub fn set_scaling_factor<M: Send + 'static>(factor: f32) -> iced::Task<crate::A
     iced::Task::done(crate::app::Action::ScaleFactor(factor)).map(crate::Action::Cosmic)
 }
 
+/// Emits synthetic directional navigation input for the given window, as if the user had
+/// pressed an arrow key.
+#[cfg(feature = "winit")]
+pub fn direction<M: Send + 'static>(
+    id: window::Id,
+    dir: crate::direction::Direction,
+) -> iced::Task<crate::Action<M>> {
+    iced::Task::done(crate::app::Action::Direction(
+        id,
+        dir,
+        crate::direction::DirectionalInput::Synthetic,
+    ))
+    .map(crate::Action::Cosmic)
+}
+
 #[cfg(feature = "winit")]
 pub fn set_theme<M: Send + 'static>(theme: crate::Theme) -> iced::Task<crate::Action<M>> {
     iced::Task::done(crate::app::Action::AppThemeChange(theme)).map(crate::Action::Cosmic)

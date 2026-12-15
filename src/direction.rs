@@ -19,6 +19,8 @@ pub enum DirectionalInput {
     Key(iced::keyboard::Key),
     /// A directional pad button.
     Gamepad(iced::event::gamepad::Button),
+    /// Synthetic input from the app
+    Synthetic,
 }
 
 /// A focusable element/area in spatial navigation.
