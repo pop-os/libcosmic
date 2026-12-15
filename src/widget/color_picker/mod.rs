@@ -1038,7 +1038,6 @@ fn color_to_string(c: palette::Hsv, is_hex: bool, alpha: Option<f32>) -> String 
         ),
         (false, None) => format!("rgb({}, {}, {})", hex.red, hex.green, hex.blue),
         (false, Some(a)) => format!("rgba({}, {}, {}, {a:.2})", hex.red, hex.green, hex.blue),
-
     }
 }
 

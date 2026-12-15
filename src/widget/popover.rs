@@ -468,13 +468,18 @@ where
             return mouse::Interaction::None;
         }
 
-        self.content.as_widget().mouse_interaction(
+        let interaction = self.content.as_widget().mouse_interaction(
             self.tree,
             layout,
             cursor_position,
             &layout.bounds(),
             renderer,
-        )
+        );
+        if interaction == mouse::Interaction::None && cursor_position.is_over(layout.bounds()) {
+            mouse::Interaction::Idle
+        } else {
+            interaction
+        }
     }
 
     fn draw(
