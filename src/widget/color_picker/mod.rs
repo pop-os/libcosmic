@@ -427,11 +427,14 @@ where
                         Row::with_children(self.recent_colors.iter().map(|c| {
                             let initial_srgb = palette::Srgb::from(*c);
                             let hsv = palette::Hsv::from_color(initial_srgb);
+                            // As on the color area pressing sets the color and
+                            // releasing finishes, which is when apps apply it.
                             color_button(
-                                Some(on_update(ColorPickerUpdate::ActiveColor(hsv))),
+                                Some(on_update(ColorPickerUpdate::ActionFinished)),
                                 Some(*c),
                                 Length::FillPortion(12),
                             )
+                            .on_press_down(on_update(ColorPickerUpdate::ActiveColor(hsv)))
                             .into()
                         }))
                         .padding([0.0, 0.0, f32::from(spacing.space_m), 0.0])
