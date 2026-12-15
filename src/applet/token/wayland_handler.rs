@@ -1,6 +1,3 @@
-use std::os::fd::{FromRawFd, RawFd};
-use std::os::unix::net::UnixStream;
-
 use super::subscription::{TokenRequest, TokenUpdate};
 use cctk::sctk::activation::{RequestData, RequestDataExt};
 use cctk::sctk::reexports::calloop;
@@ -13,8 +10,21 @@ use cctk::wayland_client::{self};
 use iced_futures::futures::channel::mpsc::UnboundedSender;
 use sctk::activation::{ActivationHandler, ActivationState};
 use sctk::registry::{ProvidesRegistryState, RegistryState};
+use std::os::fd::{FromRawFd, RawFd};
+use std::os::unix::net::UnixStream;
+use std::sync::LazyLock;
 use wayland_client::globals::registry_queue_init;
 use wayland_client::{Connection, QueueHandle};
+
+pub static SOCKET: LazyLock<Option<String>> = LazyLock::new(|| {
+    let socket_res = std::env::var("X_PRIVILEGED_WAYLAND_SOCKET").ok();
+
+    unsafe {
+        std::env::remove_var("X_PRIVILEGED_WAYLAND_SOCKET");
+    }
+
+    socket_res
+});
 
 struct AppData {
     exit: bool,
@@ -94,13 +104,11 @@ pub(crate) fn wayland_handler(
     tx: UnboundedSender<TokenUpdate>,
     rx: calloop::channel::Channel<TokenRequest>,
 ) {
-    let socket = std::env::var("X_PRIVILEGED_WAYLAND_SOCKET")
-        .ok()
-        .and_then(|fd| {
-            fd.parse::<RawFd>()
-                .ok()
-                .map(|fd| unsafe { UnixStream::from_raw_fd(fd) })
-        });
+    let socket = SOCKET.as_deref().and_then(|fd| {
+        fd.parse::<RawFd>()
+            .ok()
+            .map(|fd| unsafe { UnixStream::from_raw_fd(fd) })
+    });
 
     let conn = if let Some(socket) = socket {
         Connection::from_socket(socket).unwrap()
