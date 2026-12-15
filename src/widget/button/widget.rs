@@ -849,6 +849,10 @@ pub fn update<'a, Message: Clone>(
                 .flatten()
             {
                 state.is_pressed = false;
+                // A click is a press and a release in one.
+                if let Some(on_press_down) = on_press_down {
+                    shell.publish((on_press_down)(layout.virtual_offset(), layout.bounds()));
+                }
                 let msg = (on_press)(layout.virtual_offset(), layout.bounds());
 
                 shell.publish(msg);
@@ -860,6 +864,10 @@ pub fn update<'a, Message: Clone>(
                 let state = state();
                 if state.is_focused && *key == keyboard::Key::Named(keyboard::key::Named::Enter) {
                     state.is_pressed = true;
+                    // A key press is a press and a release in one.
+                    if let Some(on_press_down) = on_press_down {
+                        shell.publish((on_press_down)(layout.virtual_offset(), layout.bounds()));
+                    }
                     let msg = (on_press)(layout.virtual_offset(), layout.bounds());
 
                     shell.publish(msg);
