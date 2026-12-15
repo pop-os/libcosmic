@@ -203,12 +203,20 @@ impl<C: PickerColor> ColorPickerModel<C> {
         )
     }
 
-    fn update_recent_colors(&mut self, new_color: Color) {
-        if let Some(pos) = self.recent_colors.iter().position(|c| *c == new_color) {
-            self.recent_colors.remove(pos);
+    /// Adds `new_color` as the newest recent color and says whether it did. One
+    /// already in the row keeps its place, so picking a recent color does not
+    /// shuffle the row under the pointer. Compared as 8-bit, since a color
+    /// comes back from the picker's HSV a hair off.
+    fn update_recent_colors(&mut self, new_color: Color) -> bool {
+        let known = self
+            .recent_colors
+            .iter()
+            .any(|c| c.into_rgba8() == new_color.into_rgba8());
+        if !known {
+            self.recent_colors.insert(0, new_color);
+            self.recent_colors.truncate(MAX_RECENT);
         }
-        self.recent_colors.insert(0, new_color);
-        self.recent_colors.truncate(MAX_RECENT);
+        !known
     }
 
     pub fn update<Message>(&mut self, update: ColorPickerUpdate<C>) -> Task<Message> {
@@ -223,10 +231,11 @@ impl<C: PickerColor> ColorPickerModel<C> {
             }
             ColorPickerUpdate::AppliedColor | ColorPickerUpdate::ActionFinished => {
                 let color = self.get_active_color();
-                let recent = self.applied_color.take();
-                if let Some(applied_color) = recent {
-                    self.update_recent_colors(applied_color);
+                let mut added = false;
+                if let Some(previous) = self.applied_color.take() {
+                    added |= self.update_recent_colors(previous);
                 }
+                added |= self.update_recent_colors(color);
                 self.applied_color = Some(color);
                 // A drag only applies the color and the picker stays
                 // open for more picking. Only confirming closes it.
@@ -234,7 +243,7 @@ impl<C: PickerColor> ColorPickerModel<C> {
                     self.active = false;
                 }
                 // The newest recent color is first, so bring it into view.
-                if recent.is_some() {
+                if added {
                     return iced_widget::scrollable::snap_to(
                         self.recent_id.clone(),
                         iced_widget::scrollable::RelativeOffset {
