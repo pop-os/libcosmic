@@ -27,7 +27,7 @@ use iced_core::{
 
 use iced_widget::slider::HandleShape;
 use iced_widget::space::{horizontal, vertical};
-use iced_widget::{Row, canvas, column, row, scrollable};
+use iced_widget::{Row, canvas, column, row};
 use palette::{FromColor, RgbHue};
 
 mod checkerboard;
@@ -41,7 +41,14 @@ use super::{Icon, button, segmented_control, text, text_input, tooltip};
 #[doc(inline)]
 pub use ColorPickerModel as Model;
 
-pub const MAX_RECENT: usize = 20;
+const MAX_RECENT: usize = 20;
+
+/// How many swatches fit in one row of `width`.
+fn swatches_per_row(width: f32) -> usize {
+    let spacing = THEME.lock().unwrap().cosmic().spacing;
+    let (swatch, gap) = (f32::from(spacing.space_s), f32::from(spacing.space_xxs));
+    ((width + gap) / (swatch + gap)) as usize
+}
 
 mod private {
     pub trait Sealed {}
@@ -110,8 +117,6 @@ pub struct ColorPickerModel<C: PickerColor = palette::Hsv> {
     #[setters(skip)]
     recent_colors: Vec<Color>,
     #[setters(skip)]
-    recent_id: crate::widget::Id,
-    #[setters(skip)]
     active_alpha: f32,
     active: bool,
     #[setters(skip)]
@@ -145,7 +150,6 @@ impl ColorPickerModel {
             applied_color: initial,
             fallback_color,
             recent_colors: Vec::new(),
-            recent_id: crate::widget::Id::unique(),
             active_alpha: initial.map_or(1.0, |c| c.a),
             active: false,
             mode: std::marker::PhantomData,
@@ -172,7 +176,6 @@ impl ColorPickerModel {
             applied_color: self.applied_color,
             fallback_color: self.fallback_color,
             recent_colors: self.recent_colors,
-            recent_id: self.recent_id,
             active_alpha: self.active_alpha,
             active: self.active,
             mode: std::marker::PhantomData,
@@ -203,20 +206,19 @@ impl<C: PickerColor> ColorPickerModel<C> {
         )
     }
 
-    /// Adds `new_color` as the newest recent color and says whether it did. One
-    /// already in the row keeps its place, so picking a recent color does not
-    /// shuffle the row under the pointer. Compared as 8-bit, since a color
-    /// comes back from the picker's HSV a hair off.
-    fn update_recent_colors(&mut self, new_color: Color) -> bool {
+    /// Adds `new_color` as the newest recent color. One already in the row
+    /// keeps its place, so picking a recent color does not shuffle the row
+    /// under the pointer. Compared as 8-bit, since a color comes back from the
+    /// picker's HSV a hair off.
+    fn update_recent_colors(&mut self, new_color: Color) {
         let known = self
             .recent_colors
             .iter()
             .any(|c| c.into_rgba8() == new_color.into_rgba8());
         if !known {
             self.recent_colors.insert(0, new_color);
-            self.recent_colors.truncate(MAX_RECENT);
+            self.recent_colors.truncate(self.recent_capacity());
         }
-        !known
     }
 
     pub fn update<Message>(&mut self, update: ColorPickerUpdate<C>) -> Task<Message> {
@@ -231,26 +233,15 @@ impl<C: PickerColor> ColorPickerModel<C> {
             }
             ColorPickerUpdate::AppliedColor | ColorPickerUpdate::ActionFinished => {
                 let color = self.get_active_color();
-                let mut added = false;
                 if let Some(previous) = self.applied_color.take() {
-                    added |= self.update_recent_colors(previous);
+                    self.update_recent_colors(previous);
                 }
-                added |= self.update_recent_colors(color);
+                self.update_recent_colors(color);
                 self.applied_color = Some(color);
                 // A drag only applies the color and the picker stays
                 // open for more picking. Only confirming closes it.
                 if matches!(update, ColorPickerUpdate::AppliedColor) {
                     self.active = false;
-                }
-                // The newest recent color is first, so bring it into view.
-                if added {
-                    return iced_widget::scrollable::snap_to(
-                        self.recent_id.clone(),
-                        iced_widget::scrollable::RelativeOffset {
-                            x: Some(0.0),
-                            y: None,
-                        },
-                    );
                 }
             }
             ColorPickerUpdate::ActivateSegmented(e) => {
@@ -326,9 +317,17 @@ impl<C: PickerColor> ColorPickerModel<C> {
     }
 
     /// Replace the recent colors, newest first, for example with ones an app
-    /// saved. Only the first [`MAX_RECENT`] are kept.
+    /// saved. Only as many as fit in one row are kept.
     pub fn set_recent_colors(&mut self, colors: impl IntoIterator<Item = Color>) {
-        self.recent_colors = colors.into_iter().take(MAX_RECENT).collect();
+        self.recent_colors = colors.into_iter().take(self.recent_capacity()).collect();
+    }
+
+    /// How many recent colors are kept, which is one row of them.
+    fn recent_capacity(&self) -> usize {
+        match self.width {
+            Length::Fixed(width) => swatches_per_row(width),
+            _ => MAX_RECENT,
+        }
     }
 
     /// Get the color under the picker's handles, applied or not. It changes
@@ -357,7 +356,6 @@ impl<C: PickerColor> ColorPickerModel<C> {
             active_color: self.active_color,
             alpha: self.alpha(),
             recent_colors: &self.recent_colors,
-            recent_id: self.recent_id.clone(),
             on_update,
             width: self.width,
             height: self.height,
@@ -387,8 +385,6 @@ pub struct ColorPickerBuilder<'a, Message, C: PickerColor = palette::Hsv> {
     #[setters(skip)]
     recent_colors: &'a Vec<Color>,
     #[setters(skip)]
-    recent_id: crate::widget::Id,
-    #[setters(skip)]
     must_clear_cache: Rc<AtomicBool>,
     #[setters(skip)]
     copied_at: Option<Instant>,
@@ -410,7 +406,7 @@ impl<'a, Message, C: PickerColor> ColorPickerBuilder<'a, Message, C>
 where
     Message: Clone + 'static,
 {
-    /// Offers `colors` to pick from under `label`, above the recent colors.
+    /// Offers `colors` to pick from under `label`, below the recent colors.
     /// The section is left out while the list is empty.
     #[must_use]
     pub fn presets(mut self, label: impl Into<Cow<'a, str>>, colors: &'a [Color]) -> Self {
@@ -635,45 +631,46 @@ where
         // color and releasing finishes.
         let width = self.width;
         let swatches = move |colors: &[Color]| {
-            crate::widget::scrollable(
-                Row::with_children(colors.iter().map(|c| {
-                    color_button(
-                        Some(on_update(ColorPickerUpdate::ActionFinished)),
-                        Some(*c),
-                        Length::FillPortion(12),
-                    )
-                    .on_press_down(on_update(ColorPickerUpdate::ActiveColor(C::join(
-                        palette::Hsv::from_color(palette::Srgb::from(*c)),
-                        c.a,
-                    ))))
-                    .into()
-                }))
-                .padding([0.0, 0.0, f32::from(spacing.space_m), 0.0])
-                .spacing(spacing.space_xxs)
-                .height(Length::Fixed(f32::from(spacing.space_s + spacing.space_m))),
-            )
+            Row::with_children(colors.iter().map(|c| {
+                color_button(
+                    Some(on_update(ColorPickerUpdate::ActionFinished)),
+                    Some(*c),
+                    Length::FillPortion(12),
+                )
+                .on_press_down(on_update(ColorPickerUpdate::ActiveColor(C::join(
+                    palette::Hsv::from_color(palette::Srgb::from(*c)),
+                    c.a,
+                ))))
+                .into()
+            }))
+            .spacing(spacing.space_xxs)
             .width(width)
-            .direction(iced_widget::scrollable::Direction::Horizontal(
-                scrollable::Scrollbar::new(),
-            ))
         };
+
+        // One row, with as many of the recent colors as fit in it. Shown even
+        // while empty, so the first applied color does not make the picker grow.
+        let recent_colors = self.recent_colors;
+        let swatch = f32::from(spacing.space_s);
+        inner = inner.push(horizontal::light().width(self.width));
+        inner = inner.push(
+            column![
+                text(recent_colors_label),
+                // TODO get global colors from some cache?
+                crate::widget::responsive(move |size| {
+                    let fit = swatches_per_row(size.width).min(recent_colors.len());
+                    swatches(&recent_colors[..fit]).into()
+                })
+                .width(width)
+                .height(Length::Fixed(swatch))
+            ]
+            .spacing(spacing.space_xxs),
+        );
 
         if let Some((label, colors)) = self.presets.take().filter(|(_, c)| !c.is_empty()) {
             inner = inner.push(horizontal::light().width(self.width));
-            inner = inner.push(column![text(label), swatches(colors)].spacing(spacing.space_xxs));
+            inner = inner
+                .push(column![text(label), swatches(colors).wrap()].spacing(spacing.space_xxs));
         }
-
-        // Shown even while empty, so the first applied color does not make the
-        // picker grow.
-        inner = inner.push(horizontal::light().width(self.width));
-        inner = inner.push(
-            column![text(recent_colors_label), {
-                // TODO get global colors from some cache?
-                // TODO how to handle overflow? should this use a grid widget for the list or a horizontal scroll and a limit for the max?
-                swatches(self.recent_colors).id(self.recent_id.clone())
-            }]
-            .spacing(spacing.space_xxs),
-        );
 
         if let Some(reset_to_default) = self.reset_label.take() {
             inner = inner.push(
