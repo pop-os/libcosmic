@@ -366,6 +366,7 @@ impl<C: PickerColor> ColorPickerModel<C> {
             reset_label: None,
             save_label: None,
             cancel_label: None,
+            presets: None,
             copied_at: self.copied_at,
         }
     }
@@ -400,12 +401,23 @@ pub struct ColorPickerBuilder<'a, Message, C: PickerColor = palette::Hsv> {
     save_label: Option<Cow<'a, str>>,
     #[setters(strip_option, into)]
     cancel_label: Option<Cow<'a, str>>,
+    /// A label and the colors offered under it
+    #[setters(skip)]
+    presets: Option<(Cow<'a, str>, &'a [Color])>,
 }
 
 impl<'a, Message, C: PickerColor> ColorPickerBuilder<'a, Message, C>
 where
     Message: Clone + 'static,
 {
+    /// Offers `colors` to pick from under `label`, above the recent colors.
+    /// The section is left out while the list is empty.
+    #[must_use]
+    pub fn presets(mut self, label: impl Into<Cow<'a, str>>, colors: &'a [Color]) -> Self {
+        self.presets = Some((label.into(), colors));
+        self
+    }
+
     #[allow(clippy::too_many_lines)]
     pub fn build<T: Into<Cow<'a, str>> + 'a>(
         mut self,
@@ -619,6 +631,38 @@ where
         ])
         .spacing(spacing.space_s);
 
+        // A row of colors to pick from. As on the color area, pressing sets the
+        // color and releasing finishes.
+        let width = self.width;
+        let swatches = move |colors: &[Color]| {
+            crate::widget::scrollable(
+                Row::with_children(colors.iter().map(|c| {
+                    color_button(
+                        Some(on_update(ColorPickerUpdate::ActionFinished)),
+                        Some(*c),
+                        Length::FillPortion(12),
+                    )
+                    .on_press_down(on_update(ColorPickerUpdate::ActiveColor(C::join(
+                        palette::Hsv::from_color(palette::Srgb::from(*c)),
+                        c.a,
+                    ))))
+                    .into()
+                }))
+                .padding([0.0, 0.0, f32::from(spacing.space_m), 0.0])
+                .spacing(spacing.space_xxs)
+                .height(Length::Fixed(f32::from(spacing.space_s + spacing.space_m))),
+            )
+            .width(width)
+            .direction(iced_widget::scrollable::Direction::Horizontal(
+                scrollable::Scrollbar::new(),
+            ))
+        };
+
+        if let Some((label, colors)) = self.presets.take().filter(|(_, c)| !c.is_empty()) {
+            inner = inner.push(horizontal::light().width(self.width));
+            inner = inner.push(column![text(label), swatches(colors)].spacing(spacing.space_xxs));
+        }
+
         // Shown even while empty, so the first applied color does not make the
         // picker grow.
         inner = inner.push(horizontal::light().width(self.width));
@@ -626,30 +670,7 @@ where
             column![text(recent_colors_label), {
                 // TODO get global colors from some cache?
                 // TODO how to handle overflow? should this use a grid widget for the list or a horizontal scroll and a limit for the max?
-                crate::widget::scrollable(
-                    Row::with_children(self.recent_colors.iter().map(|c| {
-                        // As on the color area, pressing sets the color and
-                        // releasing finishes, which is when apps apply it.
-                        color_button(
-                            Some(on_update(ColorPickerUpdate::ActionFinished)),
-                            Some(*c),
-                            Length::FillPortion(12),
-                        )
-                        .on_press_down(on_update(ColorPickerUpdate::ActiveColor(C::join(
-                            palette::Hsv::from_color(palette::Srgb::from(*c)),
-                            c.a,
-                        ))))
-                        .into()
-                    }))
-                    .padding([0.0, 0.0, f32::from(spacing.space_m), 0.0])
-                    .spacing(spacing.space_xxs)
-                    .height(Length::Fixed(f32::from(spacing.space_s + spacing.space_m))),
-                )
-                .width(self.width)
-                .id(self.recent_id.clone())
-                .direction(iced_widget::scrollable::Direction::Horizontal(
-                    scrollable::Scrollbar::new(),
-                ))
+                swatches(self.recent_colors).id(self.recent_id.clone())
             }]
             .spacing(spacing.space_xxs),
         );
