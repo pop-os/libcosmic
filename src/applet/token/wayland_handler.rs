@@ -100,6 +100,14 @@ impl SeatHandler for AppData {
     fn remove_seat(&mut self, _: &Connection, _: &QueueHandle<Self>, _: WlSeat) {}
 }
 
+fn exit_applet(why: &dyn std::fmt::Debug) -> ! {
+    tracing::error!(
+        ?why,
+        "Cannot connect to the panel. The applet will now exit."
+    );
+    std::process::exit(1)
+}
+
 pub(crate) fn wayland_handler(
     tx: UnboundedSender<TokenUpdate>,
     rx: calloop::channel::Channel<TokenRequest>,
@@ -111,19 +119,21 @@ pub(crate) fn wayland_handler(
     });
 
     let conn = if let Some(socket) = socket {
-        Connection::from_socket(socket).unwrap()
+        Connection::from_socket(socket)
     } else {
-        Connection::connect_to_env().unwrap()
-    };
-    let (globals, event_queue) = registry_queue_init(&conn).unwrap();
+        Connection::connect_to_env()
+    }
+    .unwrap_or_else(|why| exit_applet(&why));
+    let (globals, event_queue) = registry_queue_init(&conn).unwrap_or_else(|why| exit_applet(&why));
 
-    let mut event_loop = calloop::EventLoop::<AppData>::try_new().unwrap();
+    let mut event_loop =
+        calloop::EventLoop::<AppData>::try_new().unwrap_or_else(|why| exit_applet(&why));
     let qh = event_queue.handle();
     let wayland_source = WaylandSource::new(conn, event_queue);
     let handle = event_loop.handle();
-    wayland_source
-        .insert(handle.clone())
-        .expect("Failed to insert wayland source.");
+    if let Err(why) = wayland_source.insert(handle.clone()) {
+        exit_applet(&why.error);
+    }
 
     if handle
         .insert_source(rx, |event, _, state| match event {
