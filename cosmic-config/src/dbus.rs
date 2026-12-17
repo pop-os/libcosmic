@@ -4,7 +4,6 @@ use std::ops::Deref;
 use crate::{CosmicConfigEntry, Update};
 use cosmic_settings_daemon_zbus::{Changed, ConfigProxy, CosmicSettingsDaemonProxy};
 use futures_util::SinkExt;
-use iced_futures::futures::future::pending;
 use iced_futures::futures::{self, StreamExt};
 use iced_futures::{Subscription, stream};
 
@@ -93,17 +92,37 @@ pub fn watcher_subscription<T: CosmicConfigEntry + Send + Sync + Default + 'stat
                 5,
                 move |mut tx: futures::channel::mpsc::Sender<Update<T>>| async move {
                     let version = T::VERSION;
+                    let mut attempts = 0;
 
-                    let Ok(cosmic_config) = (if is_state {
-                        crate::Config::new_state(config_id, version)
-                    } else {
-                        crate::Config::new(config_id, version)
-                    }) else {
-                        pending::<()>().await;
-                        unreachable!();
+                    let cosmic_config = loop {
+                        let cosmic_config = if is_state {
+                            crate::Config::new_state(config_id, version)
+                        } else {
+                            crate::Config::new(config_id, version)
+                        };
+                        match cosmic_config {
+                            Ok(cosmic_config) => break cosmic_config,
+                            Err(err) => {
+                                tracing::error!("Failed to open config {config_id}: {err}");
+                                crate::subscription::wait_before_retry(&mut attempts).await;
+                            }
+                        }
                     };
 
-                    let mut attempts = 0;
+                    let mut config = current_config::<T>(config_id, &cosmic_config);
+                    if let Err(err) = tx
+                        .send(Update {
+                            errors: Vec::new(),
+                            keys: Vec::new(),
+                            config: config.clone(),
+                        })
+                        .await
+                    {
+                        tracing::error!("Failed to send config: {err}");
+                    }
+
+                    let mut daemon_owner =
+                        settings_daemon.inner().receive_owner_changed().await.ok();
 
                     loop {
                         let watcher = if is_state {
@@ -111,43 +130,22 @@ pub fn watcher_subscription<T: CosmicConfigEntry + Send + Sync + Default + 'stat
                         } else {
                             Watcher::new_config(&settings_daemon, config_id, version).await
                         };
-                        let Ok(watcher) = watcher else {
-                            tracing::error!("Failed to create watcher for {config_id}");
+                        let watcher = match watcher {
+                            Ok(watcher) => watcher,
+                            Err(err) => {
+                                tracing::error!("Failed to create watcher for {config_id}: {err}");
 
-                            #[cfg(feature = "tokio")]
-                            ::tokio::time::sleep(::tokio::time::Duration::from_secs(
-                                2_u64.pow(attempts),
-                            ))
-                            .await;
-                            #[cfg(feature = "smol")]
-                            smol::Timer::after(std::time::Duration::from_secs(2_u64.pow(attempts)))
-                                .await;
-                            #[cfg(not(any(feature = "tokio", feature = "smol")))]
-                            {
-                                pending::<()>().await;
-                                unreachable!();
+                                if !wait_for_daemon(&err, daemon_owner.as_mut()).await {
+                                    crate::subscription::wait_before_retry(&mut attempts).await;
+                                }
+                                // The settings daemon has exited
+                                continue;
                             }
-                            attempts += 1;
-                            // The settings daemon has exited
-                            continue;
                         };
                         let Ok(changes) = watcher.receive_changed().await else {
                             tracing::error!("Failed to listen for changes for {config_id}");
 
-                            #[cfg(feature = "tokio")]
-                            ::tokio::time::sleep(::tokio::time::Duration::from_secs(
-                                2_u64.pow(attempts),
-                            ))
-                            .await;
-                            #[cfg(feature = "smol")]
-                            smol::Timer::after(std::time::Duration::from_secs(2_u64.pow(attempts)))
-                                .await;
-                            #[cfg(not(any(feature = "tokio", feature = "smol")))]
-                            {
-                                pending::<()>().await;
-                                unreachable!();
-                            }
-                            attempts += 1;
+                            crate::subscription::wait_before_retry(&mut attempts).await;
                             // The settings daemon has exited
                             continue;
                         };
@@ -157,46 +155,17 @@ pub fn watcher_subscription<T: CosmicConfigEntry + Send + Sync + Default + 'stat
                         let Ok(owner_changed) = watcher.inner().receive_owner_changed().await
                         else {
                             tracing::error!("Failed to listen for owner changes for {config_id}");
-                            #[cfg(feature = "tokio")]
-                            ::tokio::time::sleep(::tokio::time::Duration::from_secs(
-                                2_u64.pow(attempts),
-                            ))
-                            .await;
-                            #[cfg(feature = "smol")]
-                            smol::Timer::after(std::time::Duration::from_secs(2_u64.pow(attempts)))
-                                .await;
-                            #[cfg(not(any(feature = "tokio", feature = "smol")))]
-                            {
-                                pending::<()>().await;
-                                unreachable!();
-                            }
-                            attempts += 1;
+                            crate::subscription::wait_before_retry(&mut attempts).await;
                             // The settings daemon has exited
                             continue;
                         };
                         let mut owner_changed = owner_changed
                             .map(|c| Change::OwnerChanged(c.is_some()))
                             .fuse();
+                        attempts = 0;
 
                         // update now, just in case we missed changes while setting up stream
-                        let mut config = match T::get_entry(&cosmic_config) {
-                            Ok(config) => config,
-                            Err((errors, default)) => {
-                                for why in &errors {
-                                    if why.is_err() {
-                                        if let crate::Error::GetKey(_, err) = &why
-                                            && err.kind() == std::io::ErrorKind::NotFound
-                                        {
-                                            // No system default config installed; don't error
-                                            continue;
-                                        }
-
-                                        tracing::error!("error getting config: {config_id} {why}");
-                                    }
-                                }
-                                default
-                            }
-                        };
+                        config = current_config::<T>(config_id, &cosmic_config);
 
                         if let Err(err) = tx
                             .send(Update {
@@ -230,8 +199,6 @@ pub fn watcher_subscription<T: CosmicConfigEntry + Send + Sync + Default + 'stat
                                 },
                             };
 
-                            // Reset the attempts counter if we received a change
-                            attempts = 0;
                             let Ok(args) = change.args() else {
                                 // The settings daemon has exited
                                 break;
@@ -254,4 +221,49 @@ pub fn watcher_subscription<T: CosmicConfigEntry + Send + Sync + Default + 'stat
             )
         },
     )
+}
+
+fn current_config<T: CosmicConfigEntry + Default>(
+    config_id: &str,
+    cosmic_config: &crate::Config,
+) -> T {
+    match T::get_entry(cosmic_config) {
+        Ok(config) => config,
+        Err((errors, default)) => {
+            for why in &errors {
+                if why.is_err() {
+                    if let crate::Error::GetKey(_, err) = &why
+                        && err.kind() == std::io::ErrorKind::NotFound
+                    {
+                        // No system default config installed; don't error
+                        continue;
+                    }
+
+                    tracing::error!("error getting config: {config_id} {why}");
+                }
+            }
+            default
+        }
+    }
+}
+
+async fn wait_for_daemon(
+    err: &zbus::Error,
+    daemon_owner: Option<&mut zbus::proxy::OwnerChangedStream<'_>>,
+) -> bool {
+    let (zbus::Error::FDO(err), Some(daemon_owner)) = (err, daemon_owner) else {
+        return false;
+    };
+    if !matches!(
+        **err,
+        zbus::fdo::Error::ServiceUnknown(_) | zbus::fdo::Error::NameHasNoOwner(_)
+    ) {
+        return false;
+    }
+    while let Some(owner) = daemon_owner.next().await {
+        if owner.is_some() {
+            return true;
+        }
+    }
+    false
 }
