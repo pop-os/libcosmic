@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"static":["COSMIC_PANEL_APPLET_MANAGER_V1_INTERFACE","COSMIC_PANEL_APPLET_V1_INTERFACE","cosmic_panel_applet_manager_v1_interface","cosmic_panel_applet_v1_interface"]};

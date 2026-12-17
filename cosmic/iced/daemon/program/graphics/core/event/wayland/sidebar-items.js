@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["AppletSize","Event","LayerEvent","OutputEvent","OverlapNotifyEvent","PanelAnchor","PanelBackground","PopupEvent","SeatEvent","SessionLockEvent","SubsurfaceEvent","WindowEvent"],"struct":["PanelAppletSettings"]};

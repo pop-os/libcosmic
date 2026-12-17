@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["REQ_DESTROY_OPCODE","REQ_DESTROY_SINCE","REQ_GET_PANEL_APPLET_OPCODE","REQ_GET_PANEL_APPLET_SINCE"],"enum":["Error","Event","Request"],"struct":["CosmicPanelAppletManagerV1"]};
