@@ -219,7 +219,7 @@ impl<'a, Message: Clone + 'a> Overlay<'a, Message> {
         let limits = layout::Limits::new(
             Size::ZERO,
             Size::new(
-                bounds.width - self.position.x,
+                bounds.width,
                 if space_below > space_above {
                     space_below
                 } else {
@@ -234,10 +234,14 @@ impl<'a, Message: Clone + 'a> Overlay<'a, Message> {
             .with_data_mut(|tree| self.container.layout(tree, renderer, &limits));
 
         let node_size = node.size();
+        let x = self
+            .position
+            .x
+            .min((bounds.width - node_size.width).max(0.0));
         node.move_to(if space_below > space_above {
-            self.position + Vector::new(0.0, self.target_height)
+            Point::new(x, self.position.y + self.target_height)
         } else {
-            self.position - Vector::new(0.0, node_size.height)
+            Point::new(x, self.position.y - node_size.height)
         })
     }
 
