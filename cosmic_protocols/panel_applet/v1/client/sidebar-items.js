@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"mod":["__interfaces","cosmic_panel_applet_manager_v1","cosmic_panel_applet_v1"]};
