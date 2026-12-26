@@ -110,6 +110,10 @@ impl<'a, E: Executable> Launcher<'a, E> {
         conn: &zbus::Connection,
         paths: &[impl AsRef<OsStr> + Sized],
     ) -> Result<(), Error> {
+        if !systemd::booted() {
+            return self.spawn_detached(paths).await;
+        }
+
         let commands = expand_cmdline_arguments(self.executable, self.action, paths)
             .ok_or(Error::ArgumentExpansion)?;
 

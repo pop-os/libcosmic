@@ -1,6 +1,9 @@
 // Copyright 2026 System76 <info@system76.com>
 // SPDX-License-Identifier: MPL-2.0
 
+use std::path::Path;
+use std::sync::LazyLock;
+
 error_set::error_set! {
     Error := {
         #[display("failed to initiate dbus connection to systemd manager")]
@@ -12,6 +15,11 @@ error_set::error_set! {
         #[display("failed to find executable")]
         Which(which::Error),
     }
+}
+
+pub(crate) fn booted() -> bool {
+    static BOOTED: LazyLock<bool> = LazyLock::new(|| Path::new("/run/systemd/system").is_dir());
+    *BOOTED
 }
 
 pub async fn start_transient_unit<E: super::Executable>(
