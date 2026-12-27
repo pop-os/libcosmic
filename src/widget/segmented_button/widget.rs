@@ -1545,7 +1545,7 @@ where
                     state.fingers_pressed.insert(*id);
                 }
 
-                Event::Touch(touch::Event::FingerLifted { id, .. }) => {
+                Event::Touch(touch::Event::FingerLifted { id, .. } | touch::Event::FingerLost { id, .. }) => {
                     state.fingers_pressed.remove(id);
                 }
                 _ => (),
@@ -1563,7 +1563,7 @@ where
                         self.update_entity_paragraph(state, key);
                     }
                     if let Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
-                    | Event::Touch(touch::Event::FingerLifted { .. }) = event
+                    | Event::Touch(touch::Event::FingerLifted { .. } | touch::Event::FingerLost { .. }) = event
                     {
                         state.buttons_offset -= 1;
                     }
@@ -1578,7 +1578,7 @@ where
                             self.update_entity_paragraph(state, key);
                         }
                         if let Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
-                        | Event::Touch(touch::Event::FingerLifted { .. }) = event
+                        | Event::Touch(touch::Event::FingerLifted { .. } | touch::Event::FingerLost { .. }) = event
                         {
                             state.buttons_offset += 1;
                         }
@@ -3145,10 +3145,10 @@ fn is_lifted(event: &Event) -> bool {
     matches!(
         event,
         Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left,))
-            | Event::Touch(touch::Event::FingerLifted { .. })
+            | Event::Touch(touch::Event::FingerLifted { .. } | touch::Event::FingerLost { .. })
     )
 }
 
 fn touch_lifted(event: &Event) -> bool {
-    matches!(event, Event::Touch(touch::Event::FingerLifted { .. }))
+    matches!(event, Event::Touch(touch::Event::FingerLifted { .. } | touch::Event::FingerLost { .. }))
 }
