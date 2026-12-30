@@ -711,13 +711,19 @@ where
             );
         }
 
-        // Rebuild the view on each frame while a panel is sliding, so all
-        // animated layout values are sampled from the same point in time.
+        // Rebuild the view on each frame while a panel is sliding. The frame's
+        // time is kept, so every rebuild within a frame samples the animated
+        // layout values from the same point in time.
         if self.app.core().animations_active() {
             #[cfg(wayland_platform)]
-            subscriptions.push(window::wayland_frames().map(|_| crate::Action::None));
+            let frames = window::wayland_frames();
             #[cfg(not(wayland_platform))]
-            subscriptions.push(window::frames().map(|_| crate::Action::None));
+            let frames = window::frames().map(|(_, at)| at);
+            subscriptions.push(
+                frames
+                    .map(Action::AnimationFrame)
+                    .map(crate::Action::Cosmic),
+            );
         }
 
         #[cfg(all(feature = "single-instance", free_unix))]
@@ -915,6 +921,8 @@ impl<T: Application> Cosmic<T> {
                 self.app.core_mut().nav_bar_set_context(key);
                 return self.app.on_nav_context(key);
             }
+
+            Action::AnimationFrame(at) => self.app.core_mut().set_animation_frame(at),
 
             Action::ToggleNavBar => {
                 self.app.core_mut().nav_bar_toggle();

@@ -85,6 +85,10 @@ pub struct Core {
     /// Animated visibility of the context drawer.
     context_animation: Animation<bool>,
 
+    /// The frame the animations are drawn at. Fixed between frames, so
+    /// a view rebuilt within one frame lays out the same.
+    animation_frame: Instant,
+
     /// Scaling factor used by the application
     scale_factor: f32,
 
@@ -156,6 +160,7 @@ impl Default for Core {
             },
             nav_animation: panel_animation(true),
             context_animation: panel_animation(false),
+            animation_frame: Instant::now(),
             scale_factor: 1.0,
             title: HashMap::new(),
             theme_sub_counter: 0,
@@ -271,7 +276,8 @@ impl Core {
         } else if was_condensed && !self.is_condensed {
             if self.nav_bar.toggled_condensed {
                 self.nav_bar.toggled = true;
-                self.nav_bar.expanded.go_mut(false, Instant::now());
+                let now = self.start_animation();
+                self.nav_bar.expanded.go_mut(false, now);
             } else {
                 self.nav_bar.expanded = panel_animation(false);
             }
@@ -307,25 +313,42 @@ impl Core {
     #[must_use]
     pub(crate) fn nav_bar_max_width(&self) -> f32 {
         let window_width = self.window.width / self.scale_factor;
-        let expanded = self.nav_bar.expanded.interpolate(0.0, 1.0, Instant::now());
+        let expanded = self
+            .nav_bar
+            .expanded
+            .interpolate(0.0, 1.0, self.animation_frame);
         280.0 + (window_width - 280.0).max(0.0) * expanded
     }
 
-    /// Samples the nav bar and context drawer progress from the same instant.
+    /// Samples the nav bar and context drawer progress at the current frame.
     #[must_use]
     #[inline]
-    pub(crate) fn panel_progress(&self, now: Instant) -> (f32, f32) {
+    pub(crate) fn panel_progress(&self) -> (f32, f32) {
+        let now = self.animation_frame;
         (
             self.nav_animation.interpolate(0.0, 1.0, now),
             self.context_animation.interpolate(0.0, 1.0, now),
         )
     }
 
+    /// Advances the panel animations to a new frame.
+    #[inline]
+    pub(crate) const fn set_animation_frame(&mut self, at: Instant) {
+        self.animation_frame = at;
+    }
+
+    /// Returns the instant the animation begins at.
+    #[inline]
+    fn start_animation(&mut self) -> Instant {
+        self.animation_frame = Instant::now();
+        self.animation_frame
+    }
+
     /// Whether either panel is currently animating.
     #[must_use]
     #[inline]
     pub(crate) fn animations_active(&self) -> bool {
-        let now = Instant::now();
+        let now = self.animation_frame;
         self.nav_animation.is_animating(now)
             || self.nav_bar.expanded.is_animating(now)
             || self.context_animation.is_animating(now)
@@ -361,7 +384,8 @@ impl Core {
     #[cold]
     pub fn set_show_context(&mut self, show: bool) {
         self.window.show_context = show;
-        self.context_animation.go_mut(show, Instant::now());
+        let now = self.start_animation();
+        self.context_animation.go_mut(show, now);
         self.is_condensed_update();
         // Ensure nav bar is closed if condensed view and context drawer is opened
         if self.condensed_conflict() {
@@ -422,7 +446,8 @@ impl Core {
         // Ensure context drawer is closed if condensed view and nav bar is opened
         if self.condensed_conflict() {
             self.window.show_context = false;
-            self.context_animation.go_mut(false, Instant::now());
+            let now = self.start_animation();
+            self.context_animation.go_mut(false, now);
             self.is_condensed_update();
         }
     }
@@ -434,8 +459,8 @@ impl Core {
         } else {
             self.nav_bar.toggled
         };
-        self.nav_animation
-            .go_mut(self.nav_bar.active, Instant::now());
+        let now = self.start_animation();
+        self.nav_animation.go_mut(self.nav_bar.active, now);
     }
 
     #[inline]

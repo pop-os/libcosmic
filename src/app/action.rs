@@ -14,6 +14,8 @@ use cosmic_theme::ThemeMode;
 pub enum Action {
     /// Activate the application
     Activate(String),
+    /// A frame to draw animations at.
+    AnimationFrame(iced::time::Instant),
     /// Application requests theme change.
     AppThemeChange(Theme),
     /// Requests to close the window.
