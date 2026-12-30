@@ -23,7 +23,6 @@ use crate::prelude::*;
 use crate::theme::THEME;
 use crate::widget::{column, container, id_container, menu, nav_bar, popover, row, space};
 use apply::Apply;
-use iced::time::Instant;
 use iced::{Length, Padding, Subscription, theme, window};
 pub use settings::Settings;
 use std::borrow::Cow;
@@ -670,7 +669,7 @@ impl<App: Application> ApplicationExt for App {
         let content_container = core.window.content_container;
         let show_headerbar = core.window.show_headerbar;
         let context_is_overlay = core.window.context_is_overlay;
-        let (nav_progress, raw_context_progress) = core.panel_progress(Instant::now());
+        let (nav_progress, raw_context_progress) = core.panel_progress();
         let nav_bar_enabled = self.nav_bar_enabled();
         let context = (raw_context_progress > 0.0 || core.show_context())
             .then(|| self.context_drawer().map(crate::Action::App));
