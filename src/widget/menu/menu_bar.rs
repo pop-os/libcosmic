@@ -68,6 +68,17 @@ impl MenuBarStateInner {
         self.active_root = Vec::new();
         self.menu_states.clear();
     }
+
+    /// Closes the popup if its items no longer match the tree.
+    fn close_popup_if_changed<Message>(&mut self, menu_roots: &[MenuTree<Message>])
+    where
+        Message: Clone + 'static,
+    {
+        if self.open && !self.popup_id.is_empty() && menu_roots_changed(menu_roots, &self.tree) {
+            self.open = false;
+            self.menu_states.clear();
+        }
+    }
 }
 impl Default for MenuBarStateInner {
     fn default() -> Self {
@@ -156,6 +167,21 @@ where
         });
         tree.children.extend(extended);
     }
+}
+
+/// Returns `true` if the menu items no longer match the widget tree in kind or count.
+pub(crate) fn menu_roots_changed<Message>(menu_roots: &[MenuTree<Message>], tree: &Tree) -> bool
+where
+    Message: Clone + 'static,
+{
+    tree.children.len() != menu_roots.len()
+        || tree.children.iter().zip(menu_roots).any(|(t, root)| {
+            let items = root.flattern();
+            !t.children
+                .iter()
+                .map(|item| item.tag)
+                .eq(items.iter().map(|mt| mt.item.tag()))
+        })
 }
 
 pub fn get_mut_or_default<T: Default>(vec: &mut Vec<T>, index: usize) -> &mut T {
@@ -517,9 +543,10 @@ where
 
     fn diff(&mut self, tree: &mut Tree) {
         let state = tree.state.downcast_mut::<MenuBarState>();
-        state
-            .inner
-            .with_data_mut(|inner| menu_roots_diff(&mut self.menu_roots, &mut inner.tree));
+        state.inner.with_data_mut(|inner| {
+            inner.close_popup_if_changed(&self.menu_roots);
+            menu_roots_diff(&mut self.menu_roots, &mut inner.tree);
+        });
     }
 
     fn tag(&self) -> tree::Tag {
@@ -850,5 +877,36 @@ fn process_root_events<Message>(
             shell,
             viewport,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::widget::{button, divider};
+
+    fn bar(items: Vec<crate::Element<'static, ()>>) -> MenuBar<()> {
+        MenuBar::new(vec![MenuTree::with_children(
+            crate::Element::from(button::text("View")),
+            items.into_iter().map(MenuTree::from).collect(),
+        )])
+    }
+
+    #[test]
+    fn open_popup_closes_only_when_items_change_shape() {
+        let mut old = bar(vec![button::text("Zoom").into()]);
+        let mut tree = Tree::new(&old as &dyn Widget<(), crate::Theme, Renderer>);
+        old.diff(&mut tree);
+        let state = tree.state.downcast_ref::<MenuBarState>().clone();
+        state.inner.with_data_mut(|d| {
+            d.open = true;
+            d.popup_id.insert(old.window_id, window::Id::unique());
+        });
+
+        bar(vec![button::text("Relabeled").into()]).diff(&mut tree);
+        assert!(state.inner.with_data(|d| d.open));
+
+        bar(vec![divider::horizontal::light().into()]).diff(&mut tree);
+        assert!(!state.inner.with_data(|d| d.open));
     }
 }
