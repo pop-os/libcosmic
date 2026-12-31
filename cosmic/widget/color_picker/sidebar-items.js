@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["ColorPickerUpdate"],"fn":["color_button"],"struct":["Checkerboard","ColorPicker","ColorPickerBuilder","ColorPickerModel","Model","State"],"trait":["PickerColor"]};
